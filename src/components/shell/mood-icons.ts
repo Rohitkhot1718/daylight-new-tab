@@ -1,0 +1,40 @@
+/** Lucide icons for each mood icon id. */
+import {
+  BookOpen,
+  Briefcase,
+  Code2,
+  Coffee,
+  Crosshair,
+  Dumbbell,
+  Film,
+  Gamepad2,
+  Heart,
+  House,
+  Moon,
+  Music,
+  Palette,
+  Plane,
+  Sparkles,
+  Trophy,
+  type LucideIcon,
+} from 'lucide-react';
+import type { SpaceIcon } from '@/lib/types';
+
+export const SPACE_ICONS: Record<SpaceIcon, LucideIcon> = {
+  coffee: Coffee,
+  briefcase: Briefcase,
+  focus: Crosshair,
+  book: BookOpen,
+  code: Code2,
+  trophy: Trophy,
+  music: Music,
+  film: Film,
+  gamepad: Gamepad2,
+  moon: Moon,
+  plane: Plane,
+  dumbbell: Dumbbell,
+  palette: Palette,
+  home: House,
+  heart: Heart,
+  sparkles: Sparkles,
+};
