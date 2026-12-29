@@ -7,7 +7,7 @@ interface Toast {
   action?: { label: string; run: () => void };
 }
 
-export type PanelTab = 'general' | 'appearance' | 'clock' | 'text' | 'wallpaper' | 'search' | 'moods' | 'foryou' | 'timer' | 'ai' | 'shortcuts' | 'data';
+export type PanelTab = 'general' | 'appearance' | 'clock' | 'text' | 'wallpaper' | 'search' | 'moods' | 'foryou' | 'timer' | 'calendars' | 'ai' | 'shortcuts' | 'data';
 
 export interface EventDraft {
   id?: string;

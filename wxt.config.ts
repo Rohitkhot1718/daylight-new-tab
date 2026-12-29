@@ -11,7 +11,9 @@ export default defineConfig({
     name: 'Daylight: New Tab',
     short_name: 'Daylight',
     description:
-      'A calm new tab with a big clock, the widgets you choose and an AI assistant that helps with your day. No account, no tracking.',
+      'A calm new tab with a big clock, the widgets you choose and an AI assistant that helps with your day.',
+    // Keeps the extension ID, and so the Google redirect link, the same everywhere.
+    key: 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAozSQ8dmOkzsG+dCI3usKAXfY6GuVNl2zPPC2TAZMVzeVvRnDJgb52DLXr5UDYQNSYmEsDUCVikday5WWAXgF60sXmnebBq6PCkjdCQwp2IWULKxAGJEbf4w8t4VlEhondEWkyDcnD/BelOKncDJlYStuJXk00vHsGXrlXPGkN3vsKNPdUiaNhbeAcWQmNiKLJ7yJ8hjH7COvyar+P/XjxTj2tQDLLXCLx81UFj3xxOgqH40RpsG9W85EGl1j7f4DKIQLQFrG0lgCKCiJyTeHRVeuIYyjlNNBO0xdsXXeMdFE+J7nhOri3/VJBriL7KCBSU14rZggL6OgyLBCAbHKdQIDAQAB',
     permissions: [
       'storage',
       'favicon', // site icons from Chrome's own cache
@@ -25,6 +27,8 @@ export default defineConfig({
       'alarms', // Calendar reminders and the focus timer: rings even with no new tab open
       'notifications', // Calendar reminders and the focus timer: the pop-up that tells you
       'tabGroups', // Tab Groups: name and colour the group a saved set opens in
+      'identity', // Google Calendar: the sign-in window
+      'offscreen', // Meeting reminders: play the ring sound
     ],
     host_permissions: [
       ...MEDIA_MATCHES,

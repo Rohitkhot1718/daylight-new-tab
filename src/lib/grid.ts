@@ -1,4 +1,3 @@
-import { WIDGETS } from './widgets';
 import type { Tile } from './types';
 
 /** 12 columns; 6 rows fill the screen, more scroll. */
@@ -41,30 +40,59 @@ export function findSpot(placed: Rect[], w: number, h: number, near?: { x: numbe
   return best;
 }
 
-/** Place a tile and move others aside; null if it can't fit. */
-export function resolve(tiles: Tile[], id: string, target: Rect): Tile[] | null {
-  if (!inBounds(target)) return null;
-  const moving = tiles.find((t) => t.id === id);
-  if (!moving) return null;
+/** Tiles after a drop on `target`: covered ones swap into the space left behind. Null if they don't fit there. */
+function swap(tiles: Tile[], from: Tile, target: Rect): Tile[] | null {
+  const hit = tiles.filter((t) => t.id !== from.id && overlaps(t, target));
+  const placed: Rect[] = [target, ...tiles.filter((t) => t.id !== from.id && !hit.includes(t))];
+  const done = (moved: Map<string, Rect>) => tiles.map((t) => (t.id === from.id ? { ...t, x: target.x, y: target.y } : { ...t, ...moved.get(t.id) }));
+  if (!hit.length) return done(new Map());
 
-  const placed: Tile[] = [{ ...moving, ...target }];
-  const bumped: Tile[] = [];
-  for (const t of tiles) {
-    if (t.id === id) continue;
-    if (overlaps(t, target)) bumped.push(t);
-    else placed.push(t);
-  }
-  // Bigger tiles first: they have the fewest places to go.
-  bumped.sort((a, b) => b.w * b.h - a.w * a.h);
+  // Together, keeping their arrangement.
+  const shifted = hit.map((t) => ({ x: t.x + from.x - target.x, y: t.y + from.y - target.y, w: t.w, h: t.h }));
+  const floor = Math.max(ROWS, from.y + from.h, ...hit.map((t) => t.y + t.h));
+  if (shifted.every((r) => r.y + r.h <= floor && isFree(r, placed))) return done(new Map(hit.map((t, i) => [t.id, shifted[i]])));
 
-  for (const b of bumped) {
-    const smaller = WIDGETS[b.type].sizes.filter((z) => z.w * z.h < b.w * b.h).reverse();
-    let spot = findSpot(placed, b.w, b.h, { x: moving.x, y: moving.y });
-    for (const z of smaller) spot ??= findSpot(placed, z.w, z.h, b);
-    if (!spot) return null;
-    placed.push({ ...b, ...spot });
+  // Else one by one, bigger first, each still touching that space.
+  const moved = new Map<string, Rect>();
+  for (const t of [...hit].sort((a, b) => b.w * b.h - a.w * a.h)) {
+    const want = shifted[hit.indexOf(t)];
+    let best: Rect | null = null;
+    let bestD = Infinity;
+    for (let y = from.y - t.h + 1; y < from.y + from.h; y++)
+      for (let x = from.x - t.w + 1; x < from.x + from.w; x++) {
+        const r = { x, y, w: t.w, h: t.h };
+        const d = (x - want.x) ** 2 + (y - want.y) ** 2;
+        if (d >= bestD || y + t.h > floor || !isFree(r, placed)) continue;
+        bestD = d;
+        best = r;
+      }
+    if (!best) return null;
+    placed.push(best);
+    moved.set(t.id, best);
   }
-  return tiles.map((t) => placed.find((p) => p.id === t.id)!);
+  return done(moved);
+}
+
+/** How far (in cells) a drop may land from the pointer. */
+const REACH = 3;
+
+/** Drop a tile on `target`, or on the nearest spot that works; else it stays where it was. */
+export function drop(tiles: Tile[], from: Tile, target: Rect, rows = MAX_ROWS): Tile[] {
+  const exact = swap(tiles, from, target);
+  if (exact) return exact;
+  const spots: { d: number; r: Rect }[] = [];
+  for (let y = Math.max(0, target.y - REACH); y <= Math.min(rows - from.h, target.y + REACH); y++)
+    for (let x = Math.max(0, target.x - REACH); x <= Math.min(COLS - from.w, target.x + REACH); x++) {
+      const d = Math.hypot(x - target.x, y - target.y);
+      if (d <= REACH) spots.push({ d, r: { x, y, w: from.w, h: from.h } });
+    }
+  spots.sort((a, b) => a.d - b.d);
+  for (const { r } of spots) {
+    if (r.x === from.x && r.y === from.y) return tiles;
+    const next = swap(tiles, from, r);
+    if (next) return next;
+  }
+  return tiles;
 }
 
 /** First gap on screen, else below everything. */

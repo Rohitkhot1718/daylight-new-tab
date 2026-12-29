@@ -3,7 +3,8 @@ import { Headphones, Pause, Play, RotateCcw, SkipForward, VolumeX } from 'lucide
 import { useApp } from '@/lib/store';
 import { useNow } from '@/lib/hooks';
 import { today } from '@/lib/defaults';
-import { advance, chime, durationOf, fmt, pause, PHASE_LABEL, remainingOf, reset, start } from '@/lib/timer';
+import { chime } from '@/lib/chime';
+import { advance, durationOf, fmt, pause, PHASE_LABEL, remainingOf, reset, start } from '@/lib/timer';
 import { playSoundscape, SOUNDSCAPES, type SoundscapeId } from '@/lib/soundscape';
 import { WIDGETS } from '@/lib/widgets';
 import { WHead } from '@/components/ui/kit';

@@ -167,6 +167,8 @@ export interface Settings {
   dragAnywhere: boolean;
   /** Replace frosted glass blur with solid surfaces for lower GPU usage. */
   reduceTransparency?: boolean;
+  /** Minutes before a meeting to ring; -1 for never. 10 when not set. */
+  meetingRemind?: number;
   /** Subtle time-of-day atmospheric tint over the wallpaper. */
   ambientShift?: boolean;
 }
@@ -255,6 +257,8 @@ export interface CalEvent {
   remind: number;
   /** Also shown in the Countdown widget. */
   countdown: boolean;
+  /** A meeting's reminder: rings once, before the start. */
+  meeting?: { url?: string };
 }
 
 export interface WorldClock {
@@ -270,6 +274,10 @@ export interface Meeting {
   date: string;
   /** 24h HH:MM start time; '' for an all-day event from a synced calendar. */
   time: string;
+  /** Last day of an all-day event that covers several. */
+  until?: string;
+  /** Shown, but never rings: someone else's calendar, or focus time. */
+  quiet?: boolean;
   /** Optional Meet / Zoom / Teams / call URL. */
   url?: string;
 }

@@ -1,7 +1,7 @@
 import { useApp } from './store';
 import { useUI } from './ui-store';
 import { isMany, WIDGETS } from './widgets';
-import { COLS, findSpot, overlaps, placeNew, resolve, rowsOf, ROWS } from './grid';
+import { COLS, inBounds, overlaps, placeNew, ROWS } from './grid';
 import { uid } from './defaults';
 import { deleteWall } from './image';
 import type { Environment, QuickLink, Space, Tile, WidgetType } from './types';
@@ -15,7 +15,37 @@ export function patchSpace(spaceId: string, patch: Partial<Space>) {
   useApp.getState().set((s) => ({ spaces: s.spaces.map((sp) => (sp.id === spaceId ? { ...sp, ...patch } : sp)) }));
 }
 
-export const setTiles = (spaceId: string, tiles: Tile[]) => patchSpace(spaceId, { tiles });
+/** Layouts before each change, newest last (this tab only). */
+let past: { space: string; before: Tile[]; after: string }[] = [];
+const ids = (tiles: Tile[]) => tiles.map((t) => t.id).join();
+
+export function setTiles(spaceId: string, tiles: Tile[]) {
+  const before = useApp.getState().spaces.find((sp) => sp.id === spaceId)?.tiles;
+  if (!before) return;
+  past = [...past, { space: spaceId, before, after: ids(tiles) }].slice(-30);
+  patchSpace(spaceId, { tiles });
+}
+
+/** Take back the last layout change of a mood. */
+export function undoTiles(spaceId = active().id): boolean {
+  const i = past.findLastIndex((p) => p.space === spaceId);
+  if (i < 0) return false;
+  const [last] = past.splice(i, 1);
+  const now = useApp.getState().spaces.find((sp) => sp.id === spaceId);
+  // Widgets changed elsewhere (another tab): the old layout no longer applies.
+  if (!now || ids(now.tiles) !== last.after) {
+    past = past.filter((p) => p.space !== spaceId);
+    return false;
+  }
+  patchSpace(spaceId, { tiles: last.before });
+  return true;
+}
+
+/** Save a move or resize, with Undo. */
+export function arrange(spaceId: string, tiles: Tile[], text: string) {
+  setTiles(spaceId, tiles);
+  useUI.getState().showToast(text, { label: 'Undo', run: () => undoTiles(spaceId) });
+}
 export const setLinks = (spaceId: string, links: QuickLink[]) => patchSpace(spaceId, { links });
 export const setEnv = (spaceId: string, env: Environment) => patchSpace(spaceId, { env });
 
@@ -38,27 +68,24 @@ export function addWidget(type: WidgetType): boolean {
   return true;
 }
 
-/** Grow in place, else nearest gap, else push neighbours. */
+/** Change size in place, growing only into free space. */
 export function resizeTile(id: string, size: { w: number; h: number }): boolean {
   const space = active();
   const tile = space.tiles.find((t) => t.id === id);
   if (!tile || (tile.w === size.w && tile.h === size.h)) return false;
   const others = space.tiles.filter((t) => t.id !== id);
-  // Growing toward the left or up keeps it against the edge it sits on (right or bottom).
-  const right = tile.x + tile.w === COLS;
-  const here = { x: Math.max(0, Math.min(right ? COLS - size.w : tile.x, COLS - size.w)), y: tile.y, w: size.w, h: size.h };
-  const free = (r: typeof here) => !others.some((o) => overlaps(o, r));
-  const gap = free(here) ? here : findSpot(others, size.w, size.h, { x: tile.x, y: tile.y }, rowsOf(space.tiles));
-  if (gap) {
-    setTiles(space.id, space.tiles.map((t) => (t.id === id ? { ...t, ...gap } : t)));
-    return true;
-  }
-  const next = resolve(space.tiles, id, here);
-  if (!next) {
-    useUI.getState().showToast('No room for that size. Move or remove a widget first.');
+  const dw = Math.max(0, size.w - tile.w);
+  const dh = Math.max(0, size.h - tile.h);
+  // At the right edge it stays against that edge.
+  const x0 = tile.x + tile.w === COLS ? COLS - size.w : tile.x;
+  const spots = [{ x: x0, y: tile.y }];
+  for (let y = tile.y; y >= tile.y - dh; y--) for (let x = tile.x; x >= tile.x - dw; x--) spots.push({ x, y });
+  const spot = spots.map((s) => ({ ...s, ...size })).find((r) => inBounds(r) && !others.some((o) => overlaps(o, r)));
+  if (!spot) {
+    useUI.getState().showToast('No free space around it for that size. Move a widget away first.');
     return false;
   }
-  setTiles(space.id, next);
+  arrange(space.id, space.tiles.map((t) => (t.id === id ? { ...t, ...spot } : t)), `${WIDGETS[tile.type].name} resized`);
   return true;
 }
 
@@ -70,7 +97,7 @@ export function removeTile(id: string) {
   setTiles(space.id, before.filter((t) => t.id !== id));
   useUI.getState().showToast(`${WIDGETS[tile.type].name} removed`, {
     label: 'Undo',
-    run: () => setTiles(space.id, before),
+    run: () => undoTiles(space.id),
   });
 }
 

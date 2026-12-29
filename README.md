@@ -51,7 +51,7 @@ It asks before it deletes anything. You choose the AI provider and use your own 
 | **GitHub**            | Pull requests, reviews, issues and your activity                          |
 | **At a glance**       | Clock, Weather, World Clock, Now Playing, Photos                          |
 
-- **Reminders ring** even when no new tab is open, as long as Chrome is running.
+- **Reminders ring** even when no new tab is open, as long as Chrome is running. Meetings ring 10 minutes before, with a **Join** button.
 - **Meetings** come from your Google or Outlook calendar, with a button to join the call.
 - **Now Playing** controls music or video from another tab.
 - **The focus timer** has rain, wind and brown noise.
@@ -91,7 +91,25 @@ No coding needed. You only need Chrome on a computer.
 
 **Set up the assistant:** open **Settings → AI** and enter your provider's address, key and model. Any service that supports the OpenAI chat format works. Then press `I` to chat.
 
-**Show your meetings:** paste your Google or Outlook calendar's `.ics` link in the Meetings widget. Treat that link like a password.
+**Show your meetings:** open **Settings → Calendars**. Connect Google Calendar, or paste an `.ics` link from Google, Outlook or Apple. Treat that link like a password.
+
+<details>
+<summary><b>Connect Google Calendar</b></summary>
+
+Daylight has no server, so you use your own free Google client ID. You set it up once, and Daylight can only read your calendar.
+
+1. [Create a Google Cloud project](https://console.cloud.google.com/projectcreate). You don't need to turn on billing.
+2. [Open the Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) and click **Enable**.
+3. [Set up the consent screen](https://console.cloud.google.com/auth/overview). For a work account, choose **Internal** if you can. Otherwise choose **External**, then click **Publish app** under **Audience**. If you leave it in Testing, Google asks you to connect again every 7 days.
+4. [Create a client](https://console.cloud.google.com/auth/clients) of type **Web application**. Under **Authorized redirect URIs**, add this link exactly:
+   ```
+   https://dpofbiapceanjpaefmoeifkjilhhdbdd.chromiumapp.org/
+   ```
+5. Copy the client ID, paste it in **Settings → Calendars** and click **Connect**.
+
+Google may say the app isn't verified. That's your own project, so you can continue. You never need the client secret. Your company may block new apps; if so, ask your IT team.
+
+</details>
 
 <details>
 <summary><b>Keyboard shortcuts</b></summary>
@@ -103,6 +121,7 @@ No coding needed. You only need Chrome on a computer.
 | `A`               | All apps              |
 | `W`               | Add a widget          |
 | `E`               | Edit layout           |
+| `Ctrl Z`          | Undo a layout change  |
 | `B`               | Wallpaper             |
 | `O`               | Notes                 |
 | `I`               | Assistant             |
@@ -120,7 +139,8 @@ The full list is in **Settings → Shortcuts**.
 - Your browsing history never leaves your device.
 - Weather uses your approximate location.
 - Google gets the site names of your apps and bookmarks to show their logos.
-- The assistant sends your chat, and the items it needs, only to the AI provider you add.
+- The assistant sends your chat, and the items it needs, such as tasks or meetings, only to the AI provider you add.
+- Google Calendar is read-only. Your meetings go straight from Google to your browser.
 - Your GitHub token is sent only to GitHub.
 
 Chrome asks for several permissions, such as history, tabs and bookmarks. Each one is explained in [wxt.config.ts](wxt.config.ts).
@@ -131,7 +151,8 @@ There is no server. Everything runs in the extension.
 
 - **Fast start:** your page is saved in two places, so the first frame can show without waiting for Chrome's storage. Widgets load only when you use them.
 - **Reminders:** a background worker sets one alarm for the next reminder, then sleeps.
-- **Calendar sync:** a small `.ics` reader handles repeating events, changed dates and time zones without a library.
+- **Google Calendar:** the extension talks to Google directly with your own client ID, and renews access by itself.
+- **Calendar links:** a small `.ics` reader handles repeating events, changed dates and time zones without a library.
 - **Assistant:** it works through five tools: `get_today`, `list`, `create`, `update` and `delete`. Every request is checked before your data changes.
 - **Few packages:** only React, React DOM, Zustand and Lucide icons ship with it. The download is about 0.5 MB.
 

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, ChevronLeft, ChevronRight, Hourglass, Plus, Repeat, Video } from 'lucide-react';
+import { Bell, ChevronLeft, ChevronRight, Hourglass, Plus, Repeat, TriangleAlert, Video } from 'lucide-react';
 import { useApp } from '@/lib/store';
 import { useUI } from '@/lib/ui-store';
 import { useNow } from '@/lib/hooks';
-import { cachedMeetings, eventsOn, fmtTime, isoOf, pad, parseIso } from '@/lib/events';
+import { eventsOn, fmtTime, isoOf, meetsOn, pad, parseIso } from '@/lib/events';
+import { useCalendars, useMeetings } from '@/lib/calendars';
 import type { CalEvent, Meeting } from '@/lib/types';
 import type { WidgetProps } from './registry';
 
@@ -34,7 +35,10 @@ export default function Calendar({ w, h }: WidgetProps) {
   const hour12 = useApp((s) => s.settings.hour12);
   const events = useApp((s) => s.events) ?? NO_EVENTS;
   const manual = useApp((s) => s.meetings) ?? NO_MEETINGS;
+  const synced = useMeetings();
+  const paused = useCalendars().google.signInAt > 0;
   const editEvent = useUI((s) => s.editEvent);
+  const openPanel = useUI((s) => s.openPanel);
 
   const todayIso = isoOf(now);
   const [view, setView] = useState(() => ({ y: now.getFullYear(), m: now.getMonth() }));
@@ -64,11 +68,10 @@ export default function Calendar({ w, h }: WidgetProps) {
   const agendaH = h > 340 ? 112 : h > 270 ? 70 : 44;
   const fs = Math.max(10, Math.min(14, (w - 40) / 16, (h - 90 - agendaH) / ((rows + 1) * 1.9)));
 
-  const ics = useMemo(cachedMeetings, [todayIso]);
   const itemsOn = (iso: string): Item[] => {
     const own: Item[] = eventsOn(events, iso).map((ev) => ({ key: ev.id, title: ev.title, time: ev.time, ev }));
-    const calls: Item[] = [...manual, ...ics]
-      .filter((x) => x.date === iso)
+    const calls: Item[] = [...manual, ...synced]
+      .filter((x) => meetsOn(x, iso))
       .map((x) => ({ key: `m${x.id}`, title: x.title, time: x.time, meeting: x }));
     return [...own, ...calls].sort((a, b) => a.time.localeCompare(b.time));
   };
@@ -79,7 +82,7 @@ export default function Calendar({ w, h }: WidgetProps) {
     for (let d = 1; d <= days; d++) if (itemsOn(month(d)).length) set.add(d);
     return set;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [events, manual, ics, y, m]);
+  }, [events, manual, synced, y, m]);
 
   const step = (by: number) => {
     const d = new Date(y, m + by, 1);
@@ -123,7 +126,11 @@ export default function Calendar({ w, h }: WidgetProps) {
         {it.ev && it.ev.remind >= 0 && <Bell size={11} className="t3 shrink-0" />}
         {it.ev && it.ev.countdown && <Hourglass size={11} className="t3 shrink-0" />}
         {it.ev && it.ev.repeat !== 'none' && <Repeat size={11} className="t3 shrink-0" />}
-        {it.meeting && <Video size={11} className="t3 shrink-0" />}
+        {it.meeting?.url && (
+          <a className="cal-join" href={it.meeting.url} target="_blank" rel="noreferrer" aria-label={`Join ${it.title}`}>
+            <Video size={11} /> Join
+          </a>
+        )}
       </>
     );
     return it.ev ? (
@@ -191,6 +198,11 @@ export default function Calendar({ w, h }: WidgetProps) {
           )}
         </div>
         <div className="flex items-center gap-1.5">
+          {paused && (
+            <button className="ctl ghost size-7" aria-label="Reconnect Google Calendar" title="Google Calendar is paused. Click to reconnect" onClick={() => openPanel('calendars')}>
+              <TriangleAlert size={15} color="#ff9f0a" />
+            </button>
+          )}
           <div className="text-[44px] font-[300] leading-none tracking-[-0.04em] tabular">{now.getDate()}</div>
         </div>
       </div>

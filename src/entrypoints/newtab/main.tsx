@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import { startCalendarSync } from '@/lib/calendars';
 import { initStore, useApp } from '@/lib/store';
 import { App } from '@/components/App';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
@@ -16,5 +17,6 @@ initStore().then(() => {
       <App />
     </ErrorBoundary>,
   );
+  requestIdleCallback(startCalendarSync, { timeout: 2000 });
   requestAnimationFrame(() => performance.mark('nt:first-render'));
 });

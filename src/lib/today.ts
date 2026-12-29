@@ -1,6 +1,6 @@
 import { useApp } from './store';
 import { today } from './defaults';
-import { cachedMeetings, eventsOn, fmtTime, isoOf, nextStart } from './events';
+import { cachedMeetings, eventsOn, fmtTime, isoOf, meetsOn, nextStart } from './events';
 import { peekGitHub } from './github';
 
 /** Your day as plain text, for the assistant. */
@@ -21,7 +21,7 @@ export function gather(): string {
   const agenda = (iso: string) => {
     const out: { time: string; title: string }[] = [];
     for (const e of eventsOn(s.events ?? [], iso)) out.push({ time: e.time, title: e.title });
-    for (const m of [...(s.meetings ?? []), ...cachedMeetings()]) if (m.date === iso) out.push({ time: m.time, title: m.title });
+    for (const m of [...(s.meetings ?? []), ...cachedMeetings()]) if (meetsOn(m, iso)) out.push({ time: m.time, title: m.title });
     return out
       .filter((x) => {
         const k = `${iso}|${x.time}|${x.title}`;

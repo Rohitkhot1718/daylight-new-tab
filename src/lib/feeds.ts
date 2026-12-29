@@ -1,3 +1,4 @@
+import { googleLogo } from './google-logos';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 
@@ -145,8 +146,10 @@ export function favicon(url: string, size = 32): string {
 /** Logo sources: Google (domain only), then Chrome's cache. */
 export function logoSources(url: string, size = 64): string[] {
   let site = '';
+  let logo = '';
   try {
     const u = new URL(url);
+    logo = googleLogo(u);
     site = u.hostname;
     // Docs, Sheets and Slides share a domain: the doc type (never the doc) picks the right icon.
     const kind = u.pathname.match(/^\/(document|spreadsheets|presentation|forms)\b/)?.[1];
@@ -156,6 +159,7 @@ export function logoSources(url: string, size = 64): string[] {
   }
   const px = size > 64 ? 128 : size > 32 ? 64 : 32;
   return [
+    ...(logo ? [logo] : []),
     `https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://${site}&size=${px}`,
     favicon(url, 64),
   ].filter(Boolean);

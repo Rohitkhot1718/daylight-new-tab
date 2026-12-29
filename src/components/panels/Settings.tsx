@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  CalendarDays,
   Clock as ClockIcon,
   Download,
   MapPin,
@@ -44,6 +45,7 @@ import { Group, Row, Seg, SiteIcon, Slider, Switch } from '@/components/ui/kit';
 import { SPACE_ICONS } from '@/components/shell/mood-icons';
 import { WallPicker } from './WallPicker';
 import { AiSettings } from './AiSettings';
+import { CalendarSettings } from './CalendarSettings';
 import type { ClockStyle, Environment, FontId, Interests, Look, TextStyle, TimerSettings } from '@/lib/types';
 
 const SECTIONS: { id: PanelTab; label: string; Icon: LucideIcon; blurb: string }[] = [
@@ -56,6 +58,7 @@ const SECTIONS: { id: PanelTab; label: string; Icon: LucideIcon; blurb: string }
   { id: 'moods', label: 'Moods', Icon: Layers, blurb: 'Up to 9. Keys 1–9 switch, or scroll over the mood button.' },
   { id: 'foryou', label: 'For You', Icon: Heart, blurb: 'Your country and regional apps.' },
   { id: 'timer', label: 'Focus timer', Icon: Timer, blurb: 'Session lengths for the Focus Timer widget.' },
+  { id: 'calendars', label: 'Calendars', Icon: CalendarDays, blurb: 'Show your meetings in the Calendar and Meetings widgets.' },
   { id: 'ai', label: 'AI', Icon: Sparkles, blurb: 'Enter your provider, base URL, key and model.' },
   { id: 'shortcuts', label: 'Shortcuts', Icon: Keyboard, blurb: 'Everything is a key away.' },
   { id: 'data', label: 'Backup & privacy', Icon: Download, blurb: 'Your data stays on this device.' },
@@ -120,6 +123,7 @@ export default function Settings() {
             {sec.id === 'moods' && <Moods />}
             {sec.id === 'foryou' && <ForYou />}
             {sec.id === 'timer' && <TimerSettingsPage />}
+            {sec.id === 'calendars' && <CalendarSettings />}
             {sec.id === 'ai' && <AiSettings />}
             {sec.id === 'shortcuts' && <Shortcuts />}
             {sec.id === 'data' && <Data />}
@@ -949,6 +953,7 @@ function Shortcuts() {
         ['A', 'All apps'],
         ['I', 'Assistant'],
         ['E', 'Edit layout'],
+        ['Ctrl Z', 'Undo the last layout change'],
         ['W', 'Add widget'],
         ['B', 'Wallpaper'],
         ['C', 'Clock settings'],
@@ -1050,7 +1055,8 @@ function Data() {
           <li>Everything is saved on this device. No account, no tracking.</li>
           <li>Your browsing history never leaves this device.</li>
           <li>Weather gets your location, and Google gets the site names of your apps and bookmarks to show logos.</li>
-          <li>The assistant sends your chat, and the items it needs, only to the AI provider you add.</li>
+          <li>Google Calendar is read-only. Your meetings come straight from Google to this device.</li>
+          <li>The assistant sends your chat, and the items it needs (meetings too), only to the AI provider you add.</li>
         </ul>
       </Group>
 

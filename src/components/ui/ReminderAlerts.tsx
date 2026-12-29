@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BellRing, Check, X } from 'lucide-react';
+import { BellRing, Check, Video, X } from 'lucide-react';
 import { useApp } from '@/lib/store';
 import { useUI } from '@/lib/ui-store';
-import { dueReminders, fmtTime, type Due } from '@/lib/events';
+import { useMeetings } from '@/lib/calendars';
+import { useNow } from '@/lib/hooks';
+import { dueReminders, fmtTime, meetingReminders, type Due } from '@/lib/events';
 
 /** Reminder cards shown while a tab is open. */
 const KEY = 'remind:ui';
@@ -33,7 +35,14 @@ const save = (s: Seen) => {
 const keyOf = (d: Due) => `${d.ev.id}:${d.startMs}:${d.phase}`;
 
 export function ReminderAlerts() {
-  const events = useApp((s) => s.events);
+  const own = useApp((s) => s.events);
+  const manual = useApp((s) => s.meetings);
+  const minutes = useApp((s) => s.settings.meetingRemind);
+  const synced = useMeetings();
+  const now = useNow('minute');
+  const day = now.toDateString();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const events = useMemo(() => [...own, ...meetingReminders([...(manual ?? []), ...synced], minutes)], [own, manual, synced, minutes, day]);
   const hour12 = useApp((s) => s.settings.hour12);
   const [open, setOpen] = useState<Due[]>([]);
 
@@ -89,14 +98,19 @@ export function ReminderAlerts() {
           <div className="rem-body">
             <b>{d.ev.title}</b>
             <span>
-              {d.phase === 'start' && d.ev.time ? `Time’s up · ${fmtTime(d.ev.time, hour12)}` : d.ev.time ? `Starts at ${fmtTime(d.ev.time, hour12)}` : 'Today'}
+              {d.phase === 'start' && d.ev.time ? `Time’s up · ${fmtTime(d.ev.time, hour12)}` : d.ev.time ? `${d.ev.meeting && d.startMs <= now.getTime() ? 'Started' : 'Starts'} at ${fmtTime(d.ev.time, hour12)}` : 'Today'}
             </span>
             <div className="rem-actions">
+              {d.ev.meeting?.url && (
+                <a href={d.ev.meeting.url} target="_blank" rel="noreferrer" onClick={() => done(d)}>
+                  <Video size={13} /> Join
+                </a>
+              )}
               <button type="button" className="rem-done" onClick={() => done(d)}>
                 <Check size={13} /> Done
               </button>
               <button type="button" onClick={() => snooze(d)}>
-                Snooze 10 min
+                {d.ev.meeting?.url ? 'Snooze' : 'Snooze 10 min'}
               </button>
             </div>
           </div>

@@ -5,7 +5,7 @@ import { useUI } from '@/lib/ui-store';
 import { applySettings } from '@/lib/boot';
 import { isTyping } from '@/lib/hooks';
 import { today } from '@/lib/defaults';
-import { setSpace } from '@/lib/actions';
+import { setSpace, undoTiles } from '@/lib/actions';
 import { openNotes } from '@/lib/notes';
 import { Environment } from './shell/Environment';
 import { CommandBar, toggleHidden, toggleNight } from './shell/CommandBar';
@@ -140,6 +140,12 @@ export function App() {
         e.preventDefault();
         if (ui.editing) ui.setEditing(false);
         requestAnimationFrame(() => document.getElementById('search-input')?.focus());
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
+        if (isTyping() || ui.arranging || document.querySelector('[role=dialog]')) return;
+        e.preventDefault();
+        if (undoTiles()) ui.showToast('Layout change undone');
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;

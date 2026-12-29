@@ -1,10 +1,10 @@
+import { CALL_RE } from './events';
 import type { Meeting } from './types';
 
 /** Reads .ics calendars. "Wall" times are clock readings kept as UTC. */
 
 const DAY = 86_400_000;
 const URL_RE = /https?:\/\/[^\s\\;"'<>)]+/i;
-const CALL_RE = /https?:\/\/(?:meet\.google\.com|[\w.-]*zoom\.us|teams\.(?:microsoft|live)\.com|[\w.-]*webex\.com|whereby\.com)[^\s\\;"'<>)]*/i;
 const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 
 interface Prop {
@@ -359,9 +359,11 @@ export function parseIcs(text: string, startDay: string, endDay: string): Meetin
       if (until && (until.utc && !at.allDay ? toMoment(w, at, zones) > until.wall : until.allDay ? w >= until.wall + DAY : w > until.wall)) continue;
       let date: string;
       let time = '';
+      let lastDay = '';
       if (at.allDay) {
         // One that began earlier and is still going shows on the first day.
         date = isoWall(w);
+        lastDay = isoWall(w + span);
         if (date < startDay && isoWall(w + span) >= startDay) date = startDay;
       } else {
         const d = new Date(toMoment(w, at, zones));
@@ -370,7 +372,7 @@ export function parseIcs(text: string, startDay: string, endDay: string): Meetin
       }
       if (date < startDay || date > endDay) continue;
       const id = `ics-${e.uid || e.title}-${date}-${time}`;
-      out.set(id, { id, title: e.title, date, time, ...(e.url ? { url: e.url } : {}) });
+      out.set(id, { id, title: e.title, date, time, ...(lastDay > date ? { until: lastDay } : {}), ...(e.url ? { url: e.url } : {}) });
     }
   }
   return [...out.values()].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));

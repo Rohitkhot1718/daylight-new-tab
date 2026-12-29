@@ -247,8 +247,8 @@ function list(kind: Kind, a: Args): string {
   } else {
     const manual = (st.meetings ?? []).map((m) => ({ ...m, mine: true }));
     const synced = cachedMeetings().map((m) => ({ ...m, mine: false }));
-    for (const m of [...manual, ...synced].filter((m) => m.date >= from && m.date <= to).sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time)).slice(0, 30))
-      out.push(`${m.mine ? m.id : '(synced, read-only)'} | ${m.date} ${m.time || 'all day'} | ${m.title}${m.url ? ` | ${m.url}` : ''}`);
+    for (const m of [...manual, ...synced].filter((m) => (m.until ?? m.date) >= from && m.date <= to).sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time)).slice(0, 30))
+      out.push(`${m.mine ? m.id : '(synced, read-only)'} | ${m.date}${m.until ? ` to ${m.until}` : ''} ${m.time || 'all day'} | ${m.title}${m.url ? ` | ${m.url}` : ''}`);
   }
   return out.length ? out.join('\n') : `No ${kind}s from ${from} to ${to}.`;
 }

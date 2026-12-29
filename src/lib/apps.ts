@@ -33,6 +33,26 @@ export function catalog(region: string): AppGroup[] {
         a('Keep', 'https://keep.google.com', 'notes'),
         a('Translate', 'https://translate.google.com'),
         a('YouTube', 'https://www.youtube.com', 'video'),
+        a('Search', 'https://www.google.com'),
+        a('Forms', 'https://docs.google.com/forms', 'survey quiz'),
+        a('Chat', 'https://chat.google.com', 'messages hangouts'),
+        a('Tasks', 'https://tasks.google.com', 'todo'),
+        a('Contacts', 'https://contacts.google.com', 'people phone'),
+        a('Gemini', 'https://gemini.google.com', 'google bard ai'),
+        a('NotebookLM', 'https://notebooklm.google.com', 'google notes ai'),
+        a('News', 'https://news.google.com', 'google headlines'),
+        a('Classroom', 'https://classroom.google.com', 'school'),
+        a('Messages', 'https://messages.google.com/web', 'sms text'),
+        a('YouTube Music', 'https://music.youtube.com', 'songs'),
+        a('Play Store', 'https://play.google.com/store', 'android apps games'),
+        a('Flights', 'https://www.google.com/travel/flights', 'travel hotels trips'),
+        a('Earth', 'https://earth.google.com/web', 'globe map'),
+        a('Shopping', 'https://shopping.google.com', 'buy prices'),
+        a('Finance', 'https://www.google.com/finance', 'stocks markets'),
+        a('Wallet', 'https://wallet.google.com', 'google pay cards'),
+        a('Account', 'https://myaccount.google.com', 'google profile security'),
+        a('Passwords', 'https://passwords.google.com', 'password manager login'),
+        a('Google One', 'https://one.google.com', 'storage backup'),
       ],
     },
     {
@@ -165,23 +185,7 @@ export function catalog(region: string): AppGroup[] {
         ...(india ? [a('The Hindu', 'https://www.thehindu.com', 'news'), a('Times of India', 'https://timesofindia.indiatimes.com', 'news toi')] : [a('The New York Times', 'https://www.nytimes.com', 'news nyt')]),
         a('The Verge', 'https://www.theverge.com', 'tech'),
       ],
-    },
-    {
-      id: 'money',
-      name: 'Money',
-      apps: india
-        ? [
-            a('Zerodha Kite', 'https://kite.zerodha.com', 'stocks trading'),
-            a('Groww', 'https://groww.in', 'stocks mutual funds'),
-            a('Paytm', 'https://paytm.com', 'upi pay'),
-            a('Moneycontrol', 'https://www.moneycontrol.com', 'stocks markets'),
-          ]
-        : [
-            a('PayPal', 'https://www.paypal.com', 'pay'),
-            a('Robinhood', 'https://robinhood.com', 'stocks'),
-            a('Yahoo Finance', 'https://finance.yahoo.com', 'stocks markets'),
-          ],
-    },
+    }
   ];
 }
 

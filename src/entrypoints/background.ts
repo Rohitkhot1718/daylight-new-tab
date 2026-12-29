@@ -1,6 +1,6 @@
 import { MEDIA_MATCHES } from '@/lib/media-sites';
 import { dueReminders, fmtTime } from '@/lib/events';
-import { armFocus, armNext, FOCUS_ALARM, LAST, LOOKBACK, REMIND_ALARM, SNOOZED, type Snoozed } from '@/lib/alarms';
+import { armFocus, armNext, FOCUS_ALARM, LAST, LOOKBACK, REMIND_ALARM, SNOOZED, withMeetings, type Snoozed } from '@/lib/alarms';
 import { advance } from '@/lib/timer';
 import type { AppState, CalEvent } from '@/lib/types';
 
@@ -31,16 +31,29 @@ function sentence(ev: CalEvent, startMs: number, now: number, hour12: boolean): 
   return `Tomorrow · ${at}`;
 }
 
+/** Rings from a hidden page. False when it couldn't. */
+async function ring(): Promise<boolean> {
+  try {
+    if (await browser.offscreen.hasDocument()) return true;
+    await browser.offscreen.createDocument({ url: '/ring.html', reasons: ['AUDIO_PLAYBACK'], justification: 'Rings before a meeting' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function notify(ev: CalEvent, startMs: number, hour12: boolean, snoozed = false, phase = 'before') {
   const text = phase === 'start' && ev.time ? `Time’s up · ${fmtTime(ev.time, hour12)}` : sentence(ev, startMs, Date.now(), hour12);
+  const snooze = { title: `Snooze ${SNOOZE_MIN} min` };
   await browser.notifications.create(`ev:${ev.id}:${startMs}:${phase}`, {
     type: 'basic',
     iconUrl: browser.runtime.getURL('/icon/128.png' as never),
     title: ev.title,
     message: snoozed ? `${text} (snoozed)` : text,
     priority: 2,
-    buttons: [{ title: `Snooze ${SNOOZE_MIN} min` }],
+    buttons: ev.meeting?.url ? [{ title: 'Join' }, snooze] : [snooze],
     requireInteraction: !!ev.time,
+    silent: ev.meeting ? await ring() : false,
   });
 }
 
@@ -49,7 +62,8 @@ async function check() {
   const got = await browser.storage.local.get([LAST, SNOOZED]);
   const last = Math.max(typeof got[LAST] === 'number' ? (got[LAST] as number) : now, now - LOOKBACK);
   const state = await readState();
-  const events = Array.isArray(state.events) ? state.events : [];
+  const own = Array.isArray(state.events) ? state.events : [];
+  const events = await withMeetings(own);
   const hour12 = state.settings?.hour12 === true;
 
   for (const { ev, startMs, phase } of dueReminders(events, last, now)) await notify(ev, startMs, hour12, false, phase);
@@ -65,7 +79,7 @@ async function check() {
     if (ev) await notify(ev, s.startMs, hour12, true);
   }
   await browser.storage.local.set({ [LAST]: now, [SNOOZED]: keep });
-  await armNext(events, now);
+  await armNext(own, now);
 }
 
 const FOCUS_ID = 'focus';
@@ -128,11 +142,16 @@ export default defineBackground(() => {
     browser.tabs.create({}).catch(() => {});
   });
 
-  // "Snooze": ring again in ten minutes.
+  // "Join" opens the call. "Snooze" rings again in ten minutes.
   browser.notifications.onButtonClicked.addListener(async (id, button) => {
     browser.notifications.clear(id);
-    if (button !== 0 || !id.startsWith('ev:')) return;
+    if (!id.startsWith('ev:')) return;
     const [, evId, start] = id.split(':');
+    const url = (await withMeetings([])).find((e) => e.id === evId)?.meeting?.url;
+    if (url && button === 0) {
+      await browser.tabs.create({ url });
+      return;
+    }
     const got = await browser.storage.local.get(SNOOZED);
     const list: Snoozed[] = Array.isArray(got[SNOOZED]) ? (got[SNOOZED] as Snoozed[]) : [];
     list.push({ id: evId, startMs: Number(start), at: Date.now() + SNOOZE_MIN * 60_000 });

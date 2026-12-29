@@ -78,7 +78,7 @@ export function dueReminders(events: CalEvent[], fromMs: number, toMs: number): 
   const first = parseIso(isoOf(new Date(fromMs)));
   const span = Math.min(40, 3 + Math.ceil((toMs - fromMs) / DAY));
   for (const ev of events) {
-    const wantsStart = !!ev.time && (ev.remind >= 0 || ev.countdown);
+    const wantsStart = !!ev.time && !ev.meeting && (ev.remind >= 0 || ev.countdown);
     if (ev.remind < 0 && !wantsStart) continue;
     for (let i = 0; i <= span; i++) {
       const iso = isoOf(new Date(first.getFullYear(), first.getMonth(), first.getDate() + i));
@@ -152,15 +152,56 @@ export function eventsOn(events: CalEvent[], iso: string): CalEvent[] {
   return events.filter((e) => occursOn(e, iso)).sort((a, b) => a.time.localeCompare(b.time) || a.title.localeCompare(b.title));
 }
 
-/** v2: v1 left out repeating events and got time zones wrong. */
-export const ICS_CACHE_KEY = 'nt:ics-cache:v2';
+/** A link to a video call. */
+export const CALL_RE = /https?:\/\/(?:meet\.google\.com|[\w.-]*zoom\.us|teams\.(?:microsoft|live)\.com|[\w.-]*webex\.com|whereby\.com)[^\s\\;"'<>)]*/i;
 
-/** Synced meetings saved by the Meetings widget. */
+export const ICS_CACHE_KEY = 'nt:ics-cache:v3';
+export const GOOGLE_CACHE_KEY = 'nt:gcal-cache:v1';
+
+/** A meeting covers this day. */
+export const meetsOn = (m: Meeting, iso: string) => m.date <= iso && iso <= (m.until ?? m.date);
+
+/** Reminders for meetings in the next 30 days. */
+export function meetingReminders(list: Meeting[], minutes = 10): CalEvent[] {
+  if (minutes < 0) return [];
+  const now = new Date();
+  const from = isoOf(now);
+  const to = isoOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30));
+  return list
+    .filter((m) => m.time && !m.quiet && m.date >= from && m.date <= to)
+    .map((m) => ({
+      // Reminder keys are split at ":".
+      id: `mtg-${m.id.replace(/:/g, '_')}`,
+      title: m.title,
+      date: m.date,
+      time: m.time,
+      repeat: 'none',
+      remind: minutes,
+      countdown: false,
+      meeting: m.url ? { url: m.url } : {},
+    }));
+}
+
+let savedRaw = '';
+let saved: Meeting[] = [];
+
+/** Meetings from Google Calendar and the .ics link. The same list until one changes. */
 export function cachedMeetings(): Meeting[] {
-  try {
-    const c = JSON.parse(localStorage.getItem(ICS_CACHE_KEY) || 'null') as { events?: Meeting[] } | null;
-    return Array.isArray(c?.events) ? c!.events : [];
-  } catch {
-    return [];
-  }
+  const raws = [GOOGLE_CACHE_KEY, ICS_CACHE_KEY].map((k) => localStorage.getItem(k) ?? '');
+  const raw = raws.join('\n');
+  if (raw === savedRaw) return saved;
+  const [google, ics] = raws.map((r) => {
+    try {
+      const c = JSON.parse(r || 'null') as { events?: Meeting[] } | null;
+      return Array.isArray(c?.events) ? c.events : [];
+    } catch {
+      return [];
+    }
+  });
+  // The .ics link may be the same Google calendar.
+  const keyOf = (m: Meeting) => `${m.date}|${m.time}|${m.title}`;
+  const seen = new Set(google.map(keyOf));
+  savedRaw = raw;
+  saved = [...google, ...ics.filter((m) => !seen.has(keyOf(m)))];
+  return saved;
 }

@@ -2,9 +2,9 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, ty
 import { Check, ChevronDown, X } from 'lucide-react';
 import { useApp } from '@/lib/store';
 import { useUI } from '@/lib/ui-store';
-import { COLS, MAX_ROWS, ROWS, resolve, rowsOf, type Rect } from '@/lib/grid';
+import { COLS, MAX_ROWS, ROWS, drop, inBounds, overlaps, rowsOf, type Rect } from '@/lib/grid';
 import { FREE_MIN, WIDGETS } from '@/lib/widgets';
-import { removeTile, setTiles } from '@/lib/actions';
+import { arrange, removeTile } from '@/lib/actions';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { WIDGET_COMPONENTS } from '@/components/widgets/registry';
 import type { Tile } from '@/lib/types';
@@ -21,8 +21,10 @@ interface Drag {
   mode: 'move' | 'resize';
   dx: number;
   dy: number;
-  tiles: Tile[] | null;
-  ghost: Rect;
+  /** The cell under the pointer. */
+  target: Rect;
+  /** The layout after dropping here. */
+  tiles: Tile[];
 }
 
 /** The widget grid of the current mood. */
@@ -85,13 +87,16 @@ export function Board() {
     let lifted = editing || mode === 'resize';
     const free = isFree(tile.id);
     const min = free ? FREE_MIN : WIDGETS[tile.type].min;
-    /** The size the corner is dragged to: any size (free), or the nearest preset that fits. */
+    const others = space.tiles.filter((t) => t.id !== tile.id);
+    /** The size the corner is dragged to, or the nearest one with free space (any size when free, else a preset). */
     const sizeFor = (t: Tile, fw: number, fh: number, rows: number): Rect => {
-      if (free)
-        return { x: t.x, y: t.y, w: Math.max(min.w, Math.min(COLS - t.x, Math.round(fw))), h: Math.max(min.h, Math.min(rows - t.y, Math.round(fh))) };
-      const fits = WIDGETS[t.type].sizes.filter((z) => t.x + z.w <= COLS && t.y + z.h <= rows);
-      const best = (fits.length ? fits : [min]).reduce((a, z) => (Math.hypot(z.w - fw, z.h - fh) < Math.hypot(a.w - fw, a.h - fh) ? z : a));
-      return { x: t.x, y: t.y, w: best.w, h: best.h };
+      const sizes = free
+        ? Array.from({ length: COLS * rows }, (_, i) => ({ w: (i % COLS) + 1, h: Math.floor(i / COLS) + 1 })).filter((z) => z.w >= min.w && z.h >= min.h)
+        : WIDGETS[t.type].sizes;
+      const fits = [{ w: t.w, h: t.h }, ...sizes]
+        .map((z) => ({ x: t.x, y: t.y, w: z.w, h: z.h }))
+        .filter((r) => inBounds(r) && r.y + r.h <= rows && !others.some((o) => overlaps(o, r)));
+      return fits.reduce((a, z) => (Math.hypot(z.w - fw, z.h - fh) < Math.hypot(a.w - fw, a.h - fh) ? z : a), fits[0] ?? t);
     };
     const sx = e.clientX;
     const sy = e.clientY;
@@ -118,9 +123,11 @@ export function Board() {
     const tiles = space.tiles;
     const lift = () => {
       lifted = true;
+      // So Ctrl+Z after a drag isn't sent to a text box.
+      (document.activeElement as HTMLElement | null)?.blur();
       document.documentElement.classList.add('dragging-tile');
       setArranging(true);
-      setDrag({ id: tile.id, mode, dx: 0, dy: 0, tiles, ghost: tile });
+      setDrag({ id: tile.id, mode, dx: 0, dy: 0, tiles, target: tile });
     };
     if (lifted) lift();
 
@@ -143,8 +150,9 @@ export function Board() {
             }
           : sizeFor(tile, (base.width + dx + gap) / (cw + gap), (base.height + dy + gap) / (ch + gap), limit);
       const prev = dragRef.current;
-      const same = prev && prev.ghost.x === target.x && prev.ghost.y === target.y && prev.ghost.w === target.w && prev.ghost.h === target.h;
-      setDrag({ id: tile.id, mode, dx, dy, ghost: target, tiles: same ? prev!.tiles : resolve(tiles, tile.id, target) });
+      const same = prev && prev.target.x === target.x && prev.target.y === target.y && prev.target.w === target.w && prev.target.h === target.h;
+      const next = () => (mode === 'move' ? drop(tiles, tile, target, limit) : tiles.map((t) => (t.id === tile.id ? { ...t, ...target } : t)));
+      setDrag({ id: tile.id, mode, dx, dy, target, tiles: same ? prev.tiles : next() });
     }
     const finish = () => {
       cancelAnimationFrame(raf);
@@ -174,8 +182,9 @@ export function Board() {
       if (!lifted) return; // just a click
       eatClick();
       const d = dragRef.current;
-      if (d?.tiles) setTiles(space.id, d.tiles);
-      else if (d && (d.dx || d.dy)) useUI.getState().showToast('No room there. Make a widget smaller or remove one first.');
+      const to = d?.tiles.find((t) => t.id === tile.id);
+      if (d && to && (to.x !== tile.x || to.y !== tile.y || to.w !== tile.w || to.h !== tile.h))
+        arrange(space.id, d.tiles, `${WIDGETS[tile.type].name} ${mode === 'move' ? 'moved' : 'resized'}`);
       setDrag(null);
       setArranging(false);
     };
@@ -248,7 +257,7 @@ export function Board() {
               <div key={i} style={px({ x: i % COLS, y: Math.floor(i / COLS), w: 1, h: 1 })} />
             ))}
           </div>
-          {drag && <div className={`drop-ghost ${drag.tiles ? '' : 'bad'}`} style={px(drag.ghost)} />}
+          {drag && <div className="drop-ghost" style={px(drag.tiles.find((t) => t.id === drag.id) ?? drag.target)} />}
           {shown.map((t, i) => {
             const lifted = drag?.id === t.id;
             const orig = space.tiles.find((o) => o.id === t.id) ?? t;
@@ -269,7 +278,6 @@ export function Board() {
                 style={style}
                 lifted={lifted}
                 editing={editing}
-                bad={lifted && !drag.tiles}
                 // Bigger text zooms the widget's contents, so they lay out in a smaller box.
                 size={t.type === 'clock' ? { w: Number(style.width), h: Number(style.height) } : { w: Number(style.width) / scale, h: Number(style.height) / scale }}
                 menuOpen={menu?.tile === t.id}
@@ -308,7 +316,6 @@ function TileView({
   style,
   lifted,
   editing,
-  bad,
   size,
   menuOpen,
   freeSize,
@@ -322,7 +329,6 @@ function TileView({
   style: CSSProperties;
   lifted: boolean;
   editing: boolean;
-  bad: boolean;
   size: { w: number; h: number };
   menuOpen: boolean;
   freeSize: boolean;
@@ -358,7 +364,7 @@ function TileView({
   return (
     <section
       data-tile={tile.id}
-      className={`tile type-${tile.type} ${bare ? 'bare' : ''} ${isPaper ? 'paper' : ''} ${lifted ? 'lifted' : ''} ${bad ? 'bad' : ''} ${menuOpen ? 'menu-on' : ''} ${adjusting ? 'adjusting' : ''}`}
+      className={`tile type-${tile.type} ${bare ? 'bare' : ''} ${isPaper ? 'paper' : ''} ${lifted ? 'lifted' : ''} ${menuOpen ? 'menu-on' : ''} ${adjusting ? 'adjusting' : ''}`}
       style={style}
       aria-label={meta.name}
       onPointerMove={tilt}
@@ -386,7 +392,6 @@ function TileView({
           </ErrorBoundary>
         </div>
       </div>
-      {bad && <div className="no-room">No room. Make space first</div>}
       {editing && (
         <>
           <button className="chrome tile-close" aria-label={`Remove ${meta.name}`} title="Remove" onClick={() => removeTile(tile.id)}>

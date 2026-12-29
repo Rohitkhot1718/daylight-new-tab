@@ -8,6 +8,8 @@ export const REMIND_ALARM = 'reminders';
 export const FOCUS_ALARM = 'focus';
 export const LAST = 'remind:last';
 export const SNOOZED = 'remind:snoozed';
+/** Upcoming meetings, saved by the new tab for the worker. */
+export const MEETINGS = 'remind:meetings';
 /** Older missed reminders don't ring. */
 export const LOOKBACK = 2 * 60 * 60_000;
 const DAY = 86_400_000;
@@ -21,8 +23,15 @@ export interface Snoozed {
 
 const usable = () => typeof browser !== 'undefined' && !!browser.alarms && !!browser.storage?.local;
 
+/** Your events plus the saved meetings. */
+export async function withMeetings(events: CalEvent[]): Promise<CalEvent[]> {
+  const list = (await browser.storage.local.get(MEETINGS))[MEETINGS];
+  return Array.isArray(list) ? [...events, ...(list as CalEvent[])] : events;
+}
+
 /** Set the alarm for the next ring after `from`. Looks one day ahead, then looks again. */
-export async function armNext(events: CalEvent[], from: number): Promise<void> {
+export async function armNext(own: CalEvent[], from: number): Promise<void> {
+  const events = await withMeetings(own);
   const got = await browser.storage.local.get(SNOOZED);
   const snoozed: Snoozed[] = Array.isArray(got[SNOOZED]) ? (got[SNOOZED] as Snoozed[]) : [];
   const next = dueReminders(events, from, from + DAY)[0]?.remindAt;

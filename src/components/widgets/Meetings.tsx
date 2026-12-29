@@ -1,34 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarClock, Link2, Plus, RefreshCw, Video, X } from 'lucide-react';
+import { CalendarClock, Plus, RefreshCw, Settings2, Video, X } from 'lucide-react';
 import { useApp } from '@/lib/store';
 import { useUI } from '@/lib/ui-store';
 import { today, uid } from '@/lib/defaults';
-import { fmtTime, ICS_CACHE_KEY } from '@/lib/events';
-import { parseIcs } from '@/lib/ics';
+import { fmtTime } from '@/lib/events';
+import { refreshCalendars, useCalendars, useMeetings } from '@/lib/calendars';
 import { WIDGETS } from '@/lib/widgets';
 import { WHead } from '@/components/ui/kit';
 import type { Meeting } from '@/lib/types';
 import type { WidgetProps } from './registry';
 
 const EMPTY: Meeting[] = [];
-
-interface CachedIcs {
-  url: string;
-  day: string;
-  fetchedAt: number;
-  events: Meeting[];
-}
-
-function readIcsCache(url: string, day: string): CachedIcs | null {
-  try {
-    const raw = localStorage.getItem(ICS_CACHE_KEY);
-    if (!raw) return null;
-    const c = JSON.parse(raw) as CachedIcs;
-    return c.url === url && c.day === day ? c : null;
-  } catch {
-    return null;
-  }
-}
 
 function shiftDay(iso: string, delta: number): string {
   const [y, m, d] = iso.split('-').map(Number);
@@ -52,22 +34,22 @@ function toMins(hhmm: string): number {
 export default function Meetings(_props: WidgetProps) {
   const manual = useApp((s) => s.meetings) ?? EMPTY;
   const icsUrl = useApp((s) => s.icsUrl ?? '');
+  const synced = useMeetings();
+  const { busy, google } = useCalendars();
+  const linked = !!icsUrl || !!google.email;
   const hour12 = useApp((s) => s.settings.hour12);
   const set = useApp((s) => s.set);
+  const openPanel = useUI((s) => s.openPanel);
   const showToast = useUI((s) => s.showToast);
 
   const day = today();
   const endDay = shiftDay(day, 7);
   const [adding, setAdding] = useState(false);
-  const [syncOpen, setSyncOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(day);
   const [time, setTime] = useState('10:00');
   const [link, setLink] = useState('');
   const titleRef = useRef<HTMLInputElement>(null);
-  const [icsDraft, setIcsDraft] = useState(icsUrl);
-  const [busy, setBusy] = useState(false);
-  const [icsEvents, setIcsEvents] = useState<Meeting[]>(() => (icsUrl ? readIcsCache(icsUrl, day)?.events ?? [] : []));
   const [nowMins, setNowMins] = useState(() => {
     const d = new Date();
     return d.getHours() * 60 + d.getMinutes();
@@ -80,52 +62,6 @@ export default function Meetings(_props: WidgetProps) {
     }, 30_000);
     return () => clearInterval(id);
   }, []);
-
-  const syncIcs = async (rawUrl: string, askPerm = false) => {
-    const clean = rawUrl.trim();
-    if (!clean) {
-      set({ icsUrl: '' });
-      setIcsEvents([]);
-      localStorage.removeItem(ICS_CACHE_KEY);
-      setSyncOpen(false);
-      return;
-    }
-    let u: URL;
-    try {
-      u = new URL(clean);
-      if (!/^https?:$/.test(u.protocol)) throw 0;
-    } catch {
-      return showToast('Paste a valid https:// .ics calendar link');
-    }
-    setBusy(true);
-    try {
-      if (askPerm) await browser.permissions?.request({ origins: [`${u.origin}/*`] }).catch(() => false);
-      const res = await fetch(clean);
-      if (!res.ok) throw new Error('fetch failed');
-      const text = await res.text();
-      if (!text.includes('BEGIN:VCALENDAR')) throw new Error('not ics');
-      const events = parseIcs(text, day, endDay);
-      set({ icsUrl: clean });
-      setIcsEvents(events);
-      localStorage.setItem(ICS_CACHE_KEY, JSON.stringify({ url: clean, day, fetchedAt: Date.now(), events } satisfies CachedIcs));
-      setSyncOpen(false);
-    } catch {
-      if (askPerm) showToast('Could not load that .ics link (check URL or permissions)');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!icsUrl) return;
-    const cached = readIcsCache(icsUrl, day);
-    if (cached && Date.now() - cached.fetchedAt < 15 * 60_000) {
-      setIcsEvents(cached.events);
-      return;
-    }
-    void syncIcs(icsUrl, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [icsUrl, day]);
 
   const addManual = () => {
     const t = title.trim();
@@ -150,18 +86,21 @@ export default function Meetings(_props: WidgetProps) {
   const removeManual = (id: string) => set({ meetings: manual.filter((m) => m.id !== id) });
 
   const upcomingManual = manual.filter((m) => m.date >= day).map((m) => ({ ...m, isManual: true as const }));
-  const upcomingIcs = icsEvents.filter((m) => m.date >= day).map((m) => ({ ...m, isManual: false as const }));
-  const all = [...upcomingManual, ...upcomingIcs].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+  // One that began earlier and is still going shows as today.
+  const upcomingSynced = synced
+    .filter((m) => (m.until ?? m.date) >= day && m.date <= endDay)
+    .map((m) => ({ ...m, date: m.date < day ? day : m.date, isManual: false as const }));
+  const all = [...upcomingManual, ...upcomingSynced].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
 
   return (
     <div className="flex h-full flex-col gap-2">
       <WHead Icon={WIDGETS.meetings.Icon} tint={WIDGETS.meetings.tint} title="Meetings">
-          {icsUrl && (
+          {linked && (
             <button
               type="button"
-              onClick={() => void syncIcs(icsUrl, false)}
-              title="Refresh calendar"
-              aria-label="Refresh calendar"
+              onClick={() => void refreshCalendars()}
+              title="Refresh calendars"
+              aria-label="Refresh calendars"
               className="flex h-6 w-6 items-center justify-center rounded-lg t3 hover:bg-white/10 hover:t1 transition-colors"
             >
               <RefreshCw size={12} className={busy ? 'animate-spin' : ''} />
@@ -169,23 +108,16 @@ export default function Meetings(_props: WidgetProps) {
           )}
           <button
             type="button"
-            onClick={() => {
-              setIcsDraft(icsUrl);
-              setSyncOpen(!syncOpen);
-              setAdding(false);
-            }}
-            title="Sync .ics calendar"
-            aria-label="Sync .ics calendar"
-            className={`flex h-6 w-6 items-center justify-center rounded-lg transition-colors ${syncOpen || icsUrl ? 't1 bg-white/10' : 't3 hover:bg-white/10 hover:t1'}`}
+            onClick={() => openPanel('calendars')}
+            title="Calendar settings"
+            aria-label="Calendar settings"
+            className="flex h-6 w-6 items-center justify-center rounded-lg t3 hover:bg-white/10 hover:t1 transition-colors"
           >
-            <Link2 size={13} />
+            <Settings2 size={13} />
           </button>
           <button
             type="button"
-            onClick={() => {
-              setAdding(!adding);
-              setSyncOpen(false);
-            }}
+            onClick={() => setAdding(!adding)}
             title="Add meeting"
             aria-label="Add meeting"
             className={`flex h-6 w-6 items-center justify-center rounded-lg transition-colors ${adding ? 't1 bg-white/15' : 't2 hover:bg-white/10 hover:t1'}`}
@@ -194,34 +126,10 @@ export default function Meetings(_props: WidgetProps) {
           </button>
       </WHead>
 
-      {syncOpen && (
-        <form
-          className="flex flex-col gap-1.5 rounded-xl bg-white/8 p-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void syncIcs(icsDraft, true);
-          }}
-        >
-          <input
-            value={icsDraft}
-            onChange={(e) => setIcsDraft(e.target.value)}
-            placeholder="Paste Google / Outlook .ics URL (blank to clear)"
-            className="w-full bg-transparent text-[12px] t1 placeholder:t3 outline-none"
-          />
-          <div className="flex justify-end gap-1.5">
-            <button type="button" onClick={() => setSyncOpen(false)} className="rounded-lg px-2 py-1 text-[11px] t2 hover:bg-white/10">
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={busy}
-              className="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-white"
-              style={{ background: 'var(--accent)' }}
-            >
-              {busy ? 'Syncing…' : 'Save'}
-            </button>
-          </div>
-        </form>
+      {google.signInAt > 0 && (
+        <button type="button" onClick={() => openPanel('calendars')} className="rounded-xl bg-white/8 px-2.5 py-1.5 text-left text-[12px] t1 hover:bg-white/15 transition-colors">
+          Google Calendar is paused. <b>Reconnect</b>
+        </button>
       )}
 
       {adding && (
@@ -293,16 +201,15 @@ export default function Meetings(_props: WidgetProps) {
               >
                 + Add meeting
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setIcsDraft(icsUrl);
-                  setSyncOpen(true);
-                }}
-                className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium t2 hover:bg-white/20 transition-colors"
-              >
-                Sync .ics link
-              </button>
+              {!linked && (
+                <button
+                  type="button"
+                  onClick={() => openPanel('calendars')}
+                  className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium t2 hover:bg-white/20 transition-colors"
+                >
+                  Connect a calendar
+                </button>
+              )}
             </div>
           </div>
         ) : (

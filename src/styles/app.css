@@ -1736,28 +1736,6 @@ html[data-blink] .hero-colon {
     transform: translateY(18px) scale(0.97);
   }
 }
-.tile.lifted.bad .tile-body {
-  box-shadow:
-    inset 0 0 0 2px rgba(255, 69, 58, 0.85),
-    0 50px 90px -30px rgba(0, 0, 0, 0.75);
-}
-.no-room {
-  position: absolute;
-  z-index: 6;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  padding: 8px 14px;
-  border-radius: 999px;
-  font-size: 12.5px;
-  font-weight: 650;
-  white-space: nowrap;
-  color: #fff;
-  background: rgba(255, 69, 58, 0.92);
-  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.5);
-  pointer-events: none;
-  animation: toast-in 0.35s var(--spring);
-}
 .tile.lifted .tile-body {
   transform: scale(1.025);
   box-shadow:
@@ -2014,10 +1992,6 @@ html[data-night] .cmdbar-wrap:not(:hover):not(:focus-within) {
   box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35);
   transition: all 0.3s var(--spring);
   pointer-events: none;
-}
-.drop-ghost.bad {
-  background: rgba(255, 69, 58, 0.12);
-  box-shadow: inset 0 0 0 1.5px rgba(255, 69, 58, 0.7);
 }
 
 /* Widget header */
@@ -3371,6 +3345,57 @@ html[data-night] .tile.paper:focus-within .tile-body {
 .cal-row.static:hover {
   background: transparent;
 }
+.cal-join {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.cal-join:hover {
+  opacity: 0.88;
+}
+.cal-steps {
+  margin: 0;
+  padding: 12px 16px 14px 34px;
+  list-style: decimal;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--t2);
+}
+.cal-steps li + li {
+  margin-top: 7px;
+}
+.cal-steps a {
+  color: #5ab0ff;
+  font-weight: 600;
+}
+.cal-steps b {
+  color: var(--t1);
+}
+.cal-redirect {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.cal-redirect code {
+  min-width: 0;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--well);
+  color: var(--t1);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
 .cal-row.past {
   opacity: 0.5;
 }
@@ -3566,8 +3591,10 @@ html[data-night] .tile.paper:focus-within .tile-body {
   gap: 8px;
   margin-top: 10px;
 }
-.rem-actions button {
+.rem-actions button,
+.rem-actions a {
   display: inline-flex;
+  white-space: nowrap;
   align-items: center;
   gap: 5px;
   height: 28px;
@@ -3579,6 +3606,11 @@ html[data-night] .tile.paper:focus-within .tile-body {
   background: rgba(255, 255, 255, 0.14);
   color: inherit;
   cursor: pointer;
+}
+.rem-actions a {
+  background: var(--accent);
+  color: #fff;
+  text-decoration: none;
 }
 .rem-actions .rem-done {
   background: #fff;
