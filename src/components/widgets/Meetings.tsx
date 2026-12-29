@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { CalendarClock, Plus, RefreshCw, Settings2, Video, X } from 'lucide-react';
 import { useApp } from '@/lib/store';
 import { useUI } from '@/lib/ui-store';
@@ -19,11 +19,12 @@ function shiftDay(iso: string, delta: number): string {
   return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}`;
 }
 
+/** "Tomorrow · Wed, Dec 30" */
 function dayLabel(iso: string, todayIso: string): string {
-  if (iso === todayIso) return '';
-  if (iso === shiftDay(todayIso, 1)) return 'Tom';
   const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short' });
+  const date = new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  if (iso === todayIso) return `Today · ${date}`;
+  return iso === shiftDay(todayIso, 1) ? `Tomorrow · ${date}` : date;
 }
 
 function toMins(hhmm: string): number {
@@ -186,7 +187,7 @@ export default function Meetings(_props: WidgetProps) {
         </form>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col gap-1.5 w-scroll pr-0.5">
+      <div className="flex min-h-0 flex-1 flex-col gap-0.5 w-scroll pr-0.5">
         {all.length === 0 ? (
           <div className="flex flex-1 flex-col items-start justify-center gap-2 py-1">
             <div className="flex items-center gap-1.5 text-[12.5px] t2">
@@ -213,56 +214,56 @@ export default function Meetings(_props: WidgetProps) {
             </div>
           </div>
         ) : (
-          all.map((m) => {
+          all.map((m, i) => {
             const isToday = m.date === day;
-            const dTag = dayLabel(m.date, day);
             const diff = isToday && m.time ? toMins(m.time) - nowMins : 9999; // all-day: never “now” or past
             const live = isToday && diff <= 0 && diff >= -30;
             const soon = isToday && diff > 0 && diff <= 60;
             const past = isToday && diff < -30;
             return (
-              <div
-                key={m.id}
-                className={`group flex items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-white/5 transition-colors ${past ? 'opacity-50' : ''}`}
-              >
-                <span className="w-[62px] shrink-0 text-[11px] font-semibold tabular-nums t2 leading-tight">
-                  {dTag ? `${dTag} · ` : ''}
-                  {fmtTime(m.time, hour12)}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-[13px] t1">{m.title}</span>
-                {live && (
-                  <span className="rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold" style={{ background: 'rgba(48, 209, 88, 0.2)', color: '#30d158' }}>
-                    Now
+              <Fragment key={m.id}>
+                {m.date !== all[i - 1]?.date && <h4 className={`px-2 text-[11px] font-semibold t2 ${i ? 'mt-1.5' : ''}`}>{dayLabel(m.date, day)}</h4>}
+                <div
+                  className={`group flex items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-white/5 transition-colors ${past ? 'opacity-50' : ''}`}
+                >
+                  <span className="w-[58px] shrink-0 whitespace-nowrap text-[11px] font-semibold tabular-nums t2 leading-tight">
+                    {fmtTime(m.time, hour12)}
                   </span>
-                )}
-                {soon && (
-                  <span className="rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums" style={{ background: 'rgba(255, 159, 10, 0.18)', color: '#ff9f0a' }}>
-                    In {diff}m
-                  </span>
-                )}
-                {m.url && (
-                  <a
-                    href={m.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold text-white transition-opacity hover:opacity-90"
-                    style={{ background: 'var(--accent)' }}
-                  >
-                    <Video size={11} />
-                    Join
-                  </a>
-                )}
-                {m.isManual && (
-                  <button
-                    type="button"
-                    onClick={() => removeManual(m.id)}
-                    aria-label={`Remove ${m.title}`}
-                    className="opacity-0 group-hover:opacity-100 t3 hover:t1 transition-opacity"
-                  >
-                    <X size={13} strokeWidth={2.4} />
-                  </button>
-                )}
-              </div>
+                  <span title={m.title} className="min-w-0 flex-1 truncate text-[13px] t1">{m.title}</span>
+                  {live && (
+                    <span className="rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold" style={{ background: 'rgba(48, 209, 88, 0.2)', color: '#30d158' }}>
+                      Now
+                    </span>
+                  )}
+                  {soon && (
+                    <span className="rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums" style={{ background: 'rgba(255, 159, 10, 0.18)', color: '#ff9f0a' }}>
+                      In {diff}m
+                    </span>
+                  )}
+                  {m.url && (
+                    <a
+                      href={m.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold text-white transition-opacity hover:opacity-90"
+                      style={{ background: 'var(--accent)' }}
+                    >
+                      <Video size={11} />
+                      Join
+                    </a>
+                  )}
+                  {m.isManual && (
+                    <button
+                      type="button"
+                      onClick={() => removeManual(m.id)}
+                      aria-label={`Remove ${m.title}`}
+                      className="opacity-0 group-hover:opacity-100 t3 hover:t1 transition-opacity"
+                    >
+                      <X size={13} strokeWidth={2.4} />
+                    </button>
+                  )}
+                </div>
+              </Fragment>
             );
           })
         )}
