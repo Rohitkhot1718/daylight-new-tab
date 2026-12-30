@@ -1,4 +1,4 @@
-import { CALL_RE, isoOf, pad, parseIso } from './events';
+import { CALL_RE, endTime, isoOf, pad, parseIso } from './events';
 import type { Meeting } from './types';
 
 /** Google Calendar, read-only, with the user's own client ID. The access key stays on this device. */
@@ -196,7 +196,7 @@ interface RawEvent {
   description?: string;
   hangoutLink?: string;
   start?: { date?: string; dateTime?: string };
-  end?: { date?: string };
+  end?: { date?: string; dateTime?: string };
   attendees?: { self?: boolean; responseStatus?: string }[];
   conferenceData?: { entryPoints?: { entryPointType?: string; uri?: string }[] };
 }
@@ -209,10 +209,12 @@ function toMeeting(e: RawEvent, { id: cal, mine }: GCal): GMeeting | null {
   let date = e.start?.date ?? '';
   let time = '';
   let until = '';
+  let end = '';
   if (e.start?.dateTime) {
     const d = new Date(e.start.dateTime);
     date = isoOf(d);
     time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    if (e.end?.dateTime) end = endTime(d, new Date(e.end.dateTime));
   } else if (date && e.end?.date) {
     // Google's end date is the day after the last one.
     const last = parseIso(e.end.date);
@@ -223,7 +225,7 @@ function toMeeting(e: RawEvent, { id: cal, mine }: GCal): GMeeting | null {
   const video = e.hangoutLink ?? e.conferenceData?.entryPoints?.find((p) => p.entryPointType === 'video')?.uri;
   const url = video && /^https:\/\//i.test(video) ? video : `${e.location ?? ''} ${(e.description ?? '').replace(/&amp;/g, '&')}`.match(CALL_RE)?.[0];
   const quiet = !mine || e.eventType === 'focusTime' || e.eventType === 'outOfOffice';
-  return { id: `g-${cal}-${e.id}`, cal, title: e.summary?.trim() || 'Busy', date, time, ...(until > date ? { until } : {}), ...(url ? { url } : {}), ...(quiet ? { quiet } : {}) };
+  return { id: `g-${cal}-${e.id}`, cal, title: e.summary?.trim() || 'Busy', date, time, ...(end ? { end } : {}), ...(until > date ? { until } : {}), ...(url ? { url } : {}), ...(quiet ? { quiet } : {}) };
 }
 
 /** Events of the chosen calendars between two days, both included. */

@@ -1,4 +1,4 @@
-import { CALL_RE } from './events';
+import { CALL_RE, endTime } from './events';
 import type { Meeting } from './types';
 
 /** Reads .ics calendars. "Wall" times are clock readings kept as UTC. */
@@ -352,6 +352,7 @@ export function parseIcs(text: string, startDay: string, endDay: string): Meetin
     const skip = new Set(e.skip.map((x) => keyOf(x.wall, x)));
     const others = e.instead ? undefined : moved.get(e.uid);
     const until = e.rule?.until;
+    const lasts = !s.allDay && e.end ? toMoment(e.end.wall, e.end, zones) - toMoment(s.wall, s, zones) : 0;
 
     for (const { w, s: at } of starts) {
       const key = keyOf(w, at);
@@ -360,6 +361,7 @@ export function parseIcs(text: string, startDay: string, endDay: string): Meetin
       let date: string;
       let time = '';
       let lastDay = '';
+      let end = '';
       if (at.allDay) {
         // One that began earlier and is still going shows on the first day.
         date = isoWall(w);
@@ -369,10 +371,11 @@ export function parseIcs(text: string, startDay: string, endDay: string): Meetin
         const d = new Date(toMoment(w, at, zones));
         date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
         time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        if (lasts > 0) end = endTime(d, new Date(d.getTime() + lasts));
       }
       if (date < startDay || date > endDay) continue;
       const id = `ics-${e.uid || e.title}-${date}-${time}`;
-      out.set(id, { id, title: e.title, date, time, ...(lastDay > date ? { until: lastDay } : {}), ...(e.url ? { url: e.url } : {}) });
+      out.set(id, { id, title: e.title, date, time, ...(end ? { end } : {}), ...(lastDay > date ? { until: lastDay } : {}), ...(e.url ? { url: e.url } : {}) });
     }
   }
   return [...out.values()].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));

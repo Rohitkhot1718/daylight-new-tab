@@ -161,7 +161,7 @@ function Reminders() {
   const setS = useApp((s) => s.setSettings);
   return (
     <Group title="Meeting reminders" hint="Other people’s calendars, focus time and all-day events don’t ring. Chrome must be running.">
-      <Row label="Ring and show a pop-up" hint="With a button to join the call">
+      <Row label="Ring and show a pop-up" hint="And again when it starts, unless you’ve joined">
         <select className="field !w-44 !h-9" value={minutes} onChange={(e) => setS({ meetingRemind: Number(e.target.value) })} aria-label="Meeting reminder">
           {BEFORE.map((m) => (
             <option key={m} value={m}>

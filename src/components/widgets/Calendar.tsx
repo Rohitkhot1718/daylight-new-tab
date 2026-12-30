@@ -3,8 +3,9 @@ import { Bell, ChevronLeft, ChevronRight, Hourglass, Plus, Repeat, TriangleAlert
 import { useApp } from '@/lib/store';
 import { useUI } from '@/lib/ui-store';
 import { useNow } from '@/lib/hooks';
-import { eventsOn, fmtTime, isoOf, meetsOn, pad, parseIso } from '@/lib/events';
+import { endOf, eventsOn, fmtTime, isoOf, meetsOn, pad, parseIso } from '@/lib/events';
 import { useCalendars, useMeetings } from '@/lib/calendars';
+import { joinMeeting } from '@/lib/alarms';
 import type { CalEvent, Meeting } from '@/lib/types';
 import type { WidgetProps } from './registry';
 
@@ -117,7 +118,7 @@ export default function Calendar({ w, h }: WidgetProps) {
 
   /** `on`: the day, when the list covers a whole week. */
   const row = (it: Item, on?: string) => {
-    const past = !on && sel === todayIso && !!it.time && it.time < nowHM;
+    const past = !on && sel === todayIso && !!it.time && (it.meeting ? endOf(it.meeting) <= nowHM : it.time < nowHM);
     const body = (
       <>
         {on && <span className="cal-time !min-w-[28px]">{parseIso(on).toLocaleDateString(undefined, { weekday: 'short' })}</span>}
@@ -127,7 +128,7 @@ export default function Calendar({ w, h }: WidgetProps) {
         {it.ev && it.ev.countdown && <Hourglass size={11} className="t3 shrink-0" />}
         {it.ev && it.ev.repeat !== 'none' && <Repeat size={11} className="t3 shrink-0" />}
         {it.meeting?.url && (
-          <a className="cal-join" href={it.meeting.url} target="_blank" rel="noreferrer" aria-label={`Join ${it.title}`}>
+          <a className="cal-join" href={it.meeting.url} target="_blank" rel="noreferrer" onClick={() => joinMeeting(it.meeting!)} aria-label={`Join ${it.title}`}>
             <Video size={11} /> Join
           </a>
         )}

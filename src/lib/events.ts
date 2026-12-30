@@ -78,7 +78,7 @@ export function dueReminders(events: CalEvent[], fromMs: number, toMs: number): 
   const first = parseIso(isoOf(new Date(fromMs)));
   const span = Math.min(40, 3 + Math.ceil((toMs - fromMs) / DAY));
   for (const ev of events) {
-    const wantsStart = !!ev.time && !ev.meeting && (ev.remind >= 0 || ev.countdown);
+    const wantsStart = !!ev.time && (ev.remind >= 0 || ev.countdown);
     if (ev.remind < 0 && !wantsStart) continue;
     for (let i = 0; i <= span; i++) {
       const iso = isoOf(new Date(first.getFullYear(), first.getMonth(), first.getDate() + i));
@@ -161,6 +161,22 @@ export const GOOGLE_CACHE_KEY = 'nt:gcal-cache:v1';
 /** A meeting covers this day. */
 export const meetsOn = (m: Meeting, iso: string) => m.date <= iso && iso <= (m.until ?? m.date);
 
+/** End time to save for a meeting. */
+export const endTime = (start: Date, end: Date) => (isoOf(end) === isoOf(start) ? `${pad(end.getHours())}:${pad(end.getMinutes())}` : '24:00');
+
+/** When a meeting is over: 30 minutes after the start if its end isn't known. */
+export function endOf(m: Meeting): string {
+  if (m.end || !m.time) return m.end || '24:00';
+  const start = new Date(startOf({ time: m.time } as CalEvent, m.date));
+  return endTime(start, new Date(start.getTime() + 30 * 60_000));
+}
+
+/** The line under a meeting that has begun. */
+export const startedText = (hhmm: string, startMs: number, now: number, hour12: boolean) => (now - startMs < 2 * 60_000 ? `Starting now · ${fmtTime(hhmm, hour12)}` : `Started at ${fmtTime(hhmm, hour12)}`);
+
+/** A meeting's reminder id. Keys are split at ":". */
+export const reminderId = (m: Meeting) => `mtg-${m.id.replace(/:/g, '_')}`;
+
 /** Reminders for meetings in the next 30 days. */
 export function meetingReminders(list: Meeting[], minutes = 10): CalEvent[] {
   if (minutes < 0) return [];
@@ -170,8 +186,7 @@ export function meetingReminders(list: Meeting[], minutes = 10): CalEvent[] {
   return list
     .filter((m) => m.time && !m.quiet && m.date >= from && m.date <= to)
     .map((m) => ({
-      // Reminder keys are split at ":".
-      id: `mtg-${m.id.replace(/:/g, '_')}`,
+      id: reminderId(m),
       title: m.title,
       date: m.date,
       time: m.time,

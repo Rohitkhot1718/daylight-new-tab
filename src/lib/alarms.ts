@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
-import { dueReminders } from './events';
-import type { CalEvent, TimerState } from './types';
+import { dueReminders, reminderId, startOf } from './events';
+import type { CalEvent, Meeting, TimerState } from './types';
 
 /** Wakes the background worker only when something is due. */
 
@@ -10,6 +10,8 @@ export const LAST = 'remind:last';
 export const SNOOZED = 'remind:snoozed';
 /** Upcoming meetings, saved by the new tab for the worker. */
 export const MEETINGS = 'remind:meetings';
+/** Meetings you joined, so they don't ring again at the start. */
+export const JOINED = 'remind:joined';
 /** Older missed reminders don't ring. */
 export const LOOKBACK = 2 * 60 * 60_000;
 const DAY = 86_400_000;
@@ -28,6 +30,22 @@ export async function withMeetings(events: CalEvent[]): Promise<CalEvent[]> {
   const list = (await browser.storage.local.get(MEETINGS))[MEETINGS];
   return Array.isArray(list) ? [...events, ...(list as CalEvent[])] : events;
 }
+
+/** Keys of the meetings joined lately. */
+export async function readJoined(): Promise<string[]> {
+  if (!usable()) return [];
+  const list = (await browser.storage.local.get(JOINED))[JOINED];
+  return Array.isArray(list) ? (list as string[]) : [];
+}
+
+export async function markJoined(id: string, startMs: number): Promise<void> {
+  // Opening the link long before isn't joining.
+  if (!usable() || Date.now() < startMs - 31 * 60_000) return;
+  await browser.storage.local.set({ [JOINED]: [...(await readJoined()), `${id}:${startMs}`].slice(-50) });
+}
+
+/** From a Join link in a widget. */
+export const joinMeeting = (m: Meeting) => void (m.time && markJoined(reminderId(m), startOf({ time: m.time } as CalEvent, m.date)));
 
 /** Set the alarm for the next ring after `from`. Looks one day ahead, then looks again. */
 export async function armNext(own: CalEvent[], from: number): Promise<void> {

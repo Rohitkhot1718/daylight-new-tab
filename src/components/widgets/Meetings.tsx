@@ -3,7 +3,8 @@ import { CalendarClock, Plus, RefreshCw, Settings2, Video, X } from 'lucide-reac
 import { useApp } from '@/lib/store';
 import { useUI } from '@/lib/ui-store';
 import { today, uid } from '@/lib/defaults';
-import { fmtTime } from '@/lib/events';
+import { endOf, fmtTime } from '@/lib/events';
+import { joinMeeting } from '@/lib/alarms';
 import { refreshCalendars, useCalendars, useMeetings } from '@/lib/calendars';
 import { WIDGETS } from '@/lib/widgets';
 import { WHead } from '@/components/ui/kit';
@@ -217,14 +218,14 @@ export default function Meetings(_props: WidgetProps) {
           all.map((m, i) => {
             const isToday = m.date === day;
             const diff = isToday && m.time ? toMins(m.time) - nowMins : 9999; // all-day: never “now” or past
-            const live = isToday && diff <= 0 && diff >= -30;
+            const over = isToday && !!m.time && toMins(endOf(m)) <= nowMins;
+            const live = isToday && diff <= 0 && !over;
             const soon = isToday && diff > 0 && diff <= 60;
-            const past = isToday && diff < -30;
             return (
               <Fragment key={m.id}>
                 {m.date !== all[i - 1]?.date && <h4 className={`px-2 text-[11px] font-semibold t2 ${i ? 'mt-1.5' : ''}`}>{dayLabel(m.date, day)}</h4>}
                 <div
-                  className={`group flex items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-white/5 transition-colors ${past ? 'opacity-50' : ''}`}
+                  className={`group flex items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-white/5 transition-colors ${over ? 'opacity-50' : ''}`}
                 >
                   <span className="w-[58px] shrink-0 whitespace-nowrap text-[11px] font-semibold tabular-nums t2 leading-tight">
                     {fmtTime(m.time, hour12)}
@@ -243,6 +244,7 @@ export default function Meetings(_props: WidgetProps) {
                   {m.url && (
                     <a
                       href={m.url}
+                    onClick={() => joinMeeting(m)}
                       target="_blank"
                       rel="noreferrer"
                       className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold text-white transition-opacity hover:opacity-90"

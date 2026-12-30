@@ -1,6 +1,6 @@
 import { MEDIA_MATCHES } from '@/lib/media-sites';
-import { dueReminders, fmtTime } from '@/lib/events';
-import { armFocus, armNext, FOCUS_ALARM, LAST, LOOKBACK, REMIND_ALARM, SNOOZED, withMeetings, type Snoozed } from '@/lib/alarms';
+import { dueReminders, fmtTime, startedText } from '@/lib/events';
+import { armFocus, armNext, FOCUS_ALARM, LAST, LOOKBACK, markJoined, readJoined, REMIND_ALARM, SNOOZED, withMeetings, type Snoozed } from '@/lib/alarms';
 import { advance } from '@/lib/timer';
 import type { AppState, CalEvent } from '@/lib/types';
 
@@ -35,7 +35,7 @@ function sentence(ev: CalEvent, startMs: number, now: number, hour12: boolean): 
 async function ring(): Promise<boolean> {
   try {
     if (await browser.offscreen.hasDocument()) return true;
-    await browser.offscreen.createDocument({ url: '/ring.html', reasons: ['AUDIO_PLAYBACK'], justification: 'Rings before a meeting' });
+    await browser.offscreen.createDocument({ url: '/ring.html', reasons: ['AUDIO_PLAYBACK'], justification: 'Rings for a meeting' });
     return true;
   } catch {
     return false;
@@ -43,7 +43,8 @@ async function ring(): Promise<boolean> {
 }
 
 async function notify(ev: CalEvent, startMs: number, hour12: boolean, snoozed = false, phase = 'before') {
-  const text = phase === 'start' && ev.time ? `Time’s up · ${fmtTime(ev.time, hour12)}` : sentence(ev, startMs, Date.now(), hour12);
+  const text = phase === 'start' && ev.meeting ? startedText(ev.time, startMs, Date.now(), hour12) : phase === 'start' && ev.time ? `Time’s up · ${fmtTime(ev.time, hour12)}` : sentence(ev, startMs, Date.now(), hour12);
+  if (phase === 'start') await browser.notifications.clear(`ev:${ev.id}:${startMs}:before`);
   const snooze = { title: `Snooze ${SNOOZE_MIN} min` };
   await browser.notifications.create(`ev:${ev.id}:${startMs}:${phase}`, {
     type: 'basic',
@@ -66,7 +67,14 @@ async function check() {
   const events = await withMeetings(own);
   const hour12 = state.settings?.hour12 === true;
 
-  for (const { ev, startMs, phase } of dueReminders(events, last, now)) await notify(ev, startMs, hour12, false, phase);
+  const joined = await readJoined();
+  const due = dueReminders(events, last, now);
+  for (const { ev, startMs, phase } of due) {
+    // Joined already, or the start is due too.
+    if (joined.includes(`${ev.id}:${startMs}`)) continue;
+    if (phase === 'before' && due.some((d) => d.phase === 'start' && d.ev.id === ev.id && d.startMs === startMs)) continue;
+    await notify(ev, startMs, hour12, false, phase);
+  }
 
   const snoozed: Snoozed[] = Array.isArray(got[SNOOZED]) ? (got[SNOOZED] as Snoozed[]) : [];
   const keep: Snoozed[] = [];
@@ -149,6 +157,7 @@ export default defineBackground(() => {
     const [, evId, start] = id.split(':');
     const url = (await withMeetings([])).find((e) => e.id === evId)?.meeting?.url;
     if (url && button === 0) {
+      await markJoined(evId, Number(start));
       await browser.tabs.create({ url });
       return;
     }

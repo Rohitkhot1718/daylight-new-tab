@@ -257,7 +257,7 @@ export interface CalEvent {
   remind: number;
   /** Also shown in the Countdown widget. */
   countdown: boolean;
-  /** A meeting's reminder: rings once, before the start. */
+  /** A meeting's reminder. */
   meeting?: { url?: string };
 }
 
@@ -274,6 +274,8 @@ export interface Meeting {
   date: string;
   /** 24h HH:MM start time; '' for an all-day event from a synced calendar. */
   time: string;
+  /** 24h HH:MM end time, or 24:00 when it goes past midnight. */
+  end?: string;
   /** Last day of an all-day event that covers several. */
   until?: string;
   /** Shown, but never rings: someone else's calendar, or focus time. */

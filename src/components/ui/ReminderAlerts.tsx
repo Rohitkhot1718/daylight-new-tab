@@ -5,7 +5,8 @@ import { useApp } from '@/lib/store';
 import { useUI } from '@/lib/ui-store';
 import { useMeetings } from '@/lib/calendars';
 import { useNow } from '@/lib/hooks';
-import { dueReminders, fmtTime, meetingReminders, type Due } from '@/lib/events';
+import { markJoined, readJoined } from '@/lib/alarms';
+import { dueReminders, fmtTime, meetingReminders, startedText, type Due } from '@/lib/events';
 
 /** Reminder cards shown while a tab is open. */
 const KEY = 'remind:ui';
@@ -47,10 +48,13 @@ export function ReminderAlerts() {
   const [open, setOpen] = useState<Due[]>([]);
 
   useEffect(() => {
-    const tick = () => {
+    let off = false;
+    const tick = async () => {
+      const joined = await readJoined().catch((): string[] => []);
+      if (off) return;
       const now = Date.now();
       const seen = load();
-      const due = dueReminders(events, now - CATCH_UP, now).filter((d) => !seen.done.includes(keyOf(d)) && !(seen.snooze[keyOf(d)] > now));
+      const due = dueReminders(events, now - CATCH_UP, now).filter((d) => !joined.includes(`${d.ev.id}:${d.startMs}`) && !seen.done.includes(keyOf(d)) && !(seen.snooze[keyOf(d)] > now));
       // A snoozed one that is ready again.
       for (const [k, at] of Object.entries(seen.snooze)) {
         if (at > now) continue;
@@ -66,9 +70,12 @@ export function ReminderAlerts() {
         return cur.length === next.length && cur.every((c, i) => keyOf(c) === keyOf(next[i])) ? cur : next;
       });
     };
-    tick();
-    const t = setInterval(tick, 15_000);
-    return () => clearInterval(t);
+    void tick();
+    const t = setInterval(() => void tick(), 15_000);
+    return () => {
+      off = true;
+      clearInterval(t);
+    };
   }, [events]);
 
   const done = (d: Due) => {
@@ -98,11 +105,11 @@ export function ReminderAlerts() {
           <div className="rem-body">
             <b>{d.ev.title}</b>
             <span>
-              {d.phase === 'start' && d.ev.time ? `Time’s up · ${fmtTime(d.ev.time, hour12)}` : d.ev.time ? `${d.ev.meeting && d.startMs <= now.getTime() ? 'Started' : 'Starts'} at ${fmtTime(d.ev.time, hour12)}` : 'Today'}
+              {d.phase === 'start' && d.ev.meeting ? startedText(d.ev.time, d.startMs, now.getTime(), hour12) : d.phase === 'start' && d.ev.time ? `Time’s up · ${fmtTime(d.ev.time, hour12)}` : d.ev.time ? `${d.ev.meeting && d.startMs <= now.getTime() ? 'Started' : 'Starts'} at ${fmtTime(d.ev.time, hour12)}` : 'Today'}
             </span>
             <div className="rem-actions">
               {d.ev.meeting?.url && (
-                <a href={d.ev.meeting.url} target="_blank" rel="noreferrer" onClick={() => done(d)}>
+                <a href={d.ev.meeting.url} target="_blank" rel="noreferrer" onClick={() => (void markJoined(d.ev.id, d.startMs), done(d))}>
                   <Video size={13} /> Join
                 </a>
               )}

@@ -51,7 +51,7 @@ It asks before it deletes anything. You choose the AI provider and use your own 
 | **GitHub**            | Pull requests, reviews, issues and your activity                          |
 | **At a glance**       | Clock, Weather, World Clock, Now Playing, Photos                          |
 
-- **Reminders ring** even when no new tab is open, as long as Chrome is running. Meetings ring 10 minutes before, with a **Join** button.
+- **Reminders ring** even when no new tab is open, as long as Chrome is running. Meetings ring 10 minutes before and again when they start, with a **Join** button.
 - **Meetings** come from your Google or Outlook calendar, with a button to join the call.
 - **Now Playing** controls music or video from another tab.
 - **The focus timer** has rain, wind and brown noise.
