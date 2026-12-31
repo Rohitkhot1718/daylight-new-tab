@@ -58,7 +58,7 @@ It asks before it deletes anything. You choose the AI provider and use your own 
 
 ### A page for each part of your day
 
-Daylight comes with two moods, **Work** and **Chill**. Each has its own widgets, apps and wallpaper, and you can add more. Press `1` or `2` to switch. Use a new photo every day, a live space scene or your own picture, then change the clock, colours and glass look.
+Daylight comes with two moods, **Work** and **Chill**. Each has its own widgets, apps and wallpaper, and you can add more. Press `1` or `2` to switch. Use a new photo every day, or your own picture or video, then change the clock, colours and glass look.
 
 <p align="center"><img src="assets/chill.jpg" width="100%" alt="A Chill page with a large clock, music, notes and weather over a misty forest"></p>
 

@@ -186,7 +186,7 @@ export interface TabSet {
 }
 
 export interface Launch {
-  /** The Morning set: opens on its own on the first new tab of the day if `auto` is on. */
+  /** The Start my day set: opens on its own on the first new tab of the day if `auto` is on. */
   urls: string[];
   /** Other named sets of tabs, each opened as a Chrome tab group. */
   sets: TabSet[];

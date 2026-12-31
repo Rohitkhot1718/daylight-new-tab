@@ -168,7 +168,13 @@ export function togglePin(app: { title: string; url: string }) {
 
 /* ---- saved wallpapers ---- */
 
-export const addWall = (id: string) => useApp.getState().set((s) => ({ walls: [id, ...s.walls.filter((w) => w !== id)].slice(0, 24) }));
+export function addWall(id: string) {
+  const { walls, spaces, set } = useApp.getState();
+  const all = [id, ...walls.filter((w) => w !== id)];
+  set({ walls: all.slice(0, 24) });
+  // The oldest ones make room, unless a mood still shows them.
+  for (const old of all.slice(24)) if (!spaces.some((sp) => sp.env.kind === 'image' && sp.env.id === old)) deleteWall(old).catch(() => {});
+}
 
 /** Forget a saved wallpaper. Moods that used it go back to the photo of the day. */
 export async function removeWall(id: string) {

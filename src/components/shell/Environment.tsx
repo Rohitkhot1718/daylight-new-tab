@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '@/lib/store';
-import { loadWall, saveWebThumb, wallThumbKey, webThumbKey } from '@/lib/image';
+import { loadStill, loadWall, saveWebThumb, wallThumbKey, webThumbKey } from '@/lib/image';
 import { cachedDaily, loadDaily, type DailyPhoto } from '@/lib/daily';
 import { activeEnv, DAILY_THUMB_KEY } from '@/lib/boot';
 
@@ -51,7 +51,7 @@ export function Environment() {
       ) : env.kind === 'web' ? (
         <WebPhoto key={env.url} url={env.url} />
       ) : (
-        <OwnPhoto key={env.id} id={env.id} rev={env.rev} />
+        <OwnPhoto key={env.id} id={env.id} rev={env.rev} still={still} />
       )}
       {ambient && <AmbientTint />}
       <div className="env-shade" />
@@ -81,7 +81,7 @@ function useDrift(ref: React.RefObject<HTMLDivElement | null>) {
 }
 
 /** `instant`: already cached, so skip the fade. */
-function Photo({ url, thumb, instant = false, onDead }: { url: string | null; thumb?: string | null; instant?: boolean; onDead?: () => void }) {
+function Photo({ url, thumb, instant = false, onDead, children }: { url: string | null; thumb?: string | null; instant?: boolean; onDead?: () => void; children?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const first = useRef(instant ? url : null);
   const [ready, setReady] = useState(instant && !!url);
@@ -112,7 +112,7 @@ function Photo({ url, thumb, instant = false, onDead }: { url: string | null; th
   return (
     <>
       {thumb && !ready && <div className="env-photo thumb" style={{ backgroundImage: `url("${thumb}")` }} />}
-      {url && <div ref={ref} className={`env-photo ${ready ? 'ready' : ''}`} style={{ backgroundImage: `url("${url}")` }} />}
+      {url && <div ref={ref} className={`env-photo ${ready ? 'ready' : ''}`} style={{ backgroundImage: `url("${url}")` }}>{children}</div>}
     </>
   );
 }
@@ -138,24 +138,51 @@ function Daily() {
   );
 }
 
-function OwnPhoto({ id, rev }: { id: string; rev: number }) {
-  const [url, setUrl] = useState<string | null>(null);
+/** Your own wallpaper: a picture, a moving picture or a video. `still` keeps live ones from moving. */
+function OwnPhoto({ id, rev, still }: { id: string; rev: number; still: boolean }) {
+  const [shown, setShown] = useState<{ url: string; video?: string } | null>(null);
   useEffect(() => {
-    let objectUrl: string | null = null;
+    const made: string[] = [];
     let cancelled = false;
-    loadWall(id)
-      .then((blob) => {
-        if (!blob || cancelled) return;
-        objectUrl = URL.createObjectURL(blob);
-        setUrl(objectUrl);
-      })
-      .catch((e) => console.error('Photo load failed', e));
+    const link = (b: Blob) => {
+      made.push(URL.createObjectURL(b));
+      return made[made.length - 1];
+    };
+    (async () => {
+      const { blob, live } = await loadStill(id);
+      const moving = live && !still ? await loadWall(id) : undefined;
+      if (!blob || cancelled) return;
+      if (moving?.type.startsWith('video/')) setShown({ url: link(blob), video: link(moving) });
+      else setShown({ url: link(moving ?? blob) });
+    })().catch((e) => console.error('Wallpaper load failed', e));
     return () => {
       cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      made.forEach(URL.revokeObjectURL);
     };
-  }, [id, rev]);
-  return <Photo url={url} thumb={localStorage.getItem(wallThumbKey(id))} />;
+  }, [id, rev, still]);
+  return (
+    <Photo url={shown?.url ?? null} thumb={localStorage.getItem(wallThumbKey(id))}>
+      {shown?.video && <LiveVideo key={shown.video} src={shown.video} />}
+    </Photo>
+  );
+}
+
+/** Plays over its still picture, only while the tab is on screen. */
+function LiveVideo({ src }: { src: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    const v = ref.current!;
+    v.muted = true;
+    const sync = () => (document.hidden ? v.pause() : void v.play().catch(() => {}));
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      document.removeEventListener('visibilitychange', sync);
+      v.pause();
+    };
+  }, [src]);
+  return <video ref={ref} className={`env-video ${playing ? 'on' : ''}`} src={src} loop muted playsInline disablePictureInPicture onPlaying={() => setPlaying(true)} />;
 }
 
 function WebPhoto({ url }: { url: string }) {

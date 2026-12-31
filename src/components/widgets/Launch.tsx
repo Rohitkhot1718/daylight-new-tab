@@ -1,16 +1,15 @@
 import { useState } from 'react';
-import { ArrowLeft, Check, FolderPlus, Pencil, Play, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Check, FolderPlus, Pencil, Play, RefreshCw, Trash2, X } from 'lucide-react';
 import { browser } from 'wxt/browser';
 import { useApp } from '@/lib/store';
 import { useUI } from '@/lib/ui-store';
 import { uid } from '@/lib/defaults';
-import { hostOf } from '@/lib/feeds';
 import { WIDGETS } from '@/lib/widgets';
 import { SiteIcon, Switch, WHead } from '@/components/ui/kit';
-import { asUrl } from '@/lib/search';
+import { SiteList } from '@/components/ui/SiteList';
 import type { WidgetProps } from './registry';
 
-/** The morning routine's tabs, opened quietly in the background. */
+/** The Start my day tabs, opened quietly in the background. */
 export async function launchAll(urls: string[]) {
   for (const url of urls) await (browser.tabs?.create({ url, active: false }) ?? Promise.resolve(window.open(url, '_blank')));
 }
@@ -67,10 +66,9 @@ export default function Launch({ h }: WidgetProps) {
   const [mode, setMode] = useState<'list' | 'save' | 'edit'>('list');
   const [editId, setEditId] = useState('');
   const [name, setName] = useState('');
-  const [draft, setDraft] = useState('');
 
   const groups: G[] = [
-    { id: 'morning', name: 'Morning', urls: launch.urls, morning: true },
+    { id: 'morning', name: 'Start my day', urls: launch.urls, morning: true },
     ...(launch.sets ?? []).map((s) => ({ ...s, morning: false })),
   ];
   const cap = (g: G) => (g.morning ? 12 : 24);
@@ -106,14 +104,6 @@ export default function Launch({ h }: WidgetProps) {
     }
   };
 
-  const addUrl = (g: G) => {
-    const u = asUrl(draft) ?? (draft.trim() ? `https://${draft.trim()}` : '');
-    if (!u) return;
-    if (g.urls.length >= cap(g)) return showToast(`${g.name} holds ${cap(g)} tabs.`);
-    patch(g.id, { urls: [...g.urls, u] });
-    setDraft('');
-  };
-
   const removeGroup = (g: G) => {
     const before = launch;
     set((s) => ({ launch: { ...s.launch, sets: s.launch.sets.filter((x) => x.id !== g.id) } }));
@@ -139,32 +129,12 @@ export default function Launch({ h }: WidgetProps) {
               <ArrowLeft size={15} />
             </button>
             {g.morning ? (
-              <span className="font-semibold text-[14px]">Morning</span>
+              <span className="font-semibold text-[14px]">Start my day</span>
             ) : (
               <input className="field !h-8 text-[13.5px] font-semibold" value={g.name} maxLength={40} onChange={(e) => patch(g.id, { name: e.target.value })} aria-label="Group name" />
             )}
           </div>
-          {g.urls.map((u, i) => (
-            <div key={u + i} className="flex items-center gap-2 h-8 text-[13px] min-w-0">
-              <SiteIcon url={u} size={16} />
-              <span className="truncate flex-1">{hostOf(u)}</span>
-              <button className="ctl ghost size-6" aria-label={`Remove ${hostOf(u)}`} onClick={() => patch(g.id, { urls: g.urls.filter((_, k) => k !== i) })}>
-                <X size={12} />
-              </button>
-            </div>
-          ))}
-          <form
-            className="flex gap-1.5 mt-1"
-            onSubmit={(e) => {
-              e.preventDefault();
-              addUrl(g);
-            }}
-          >
-            <input className="field !h-8 text-[13px]" placeholder="Add a site…" value={draft} onChange={(e) => setDraft(e.target.value)} />
-            <button className="ctl size-8" aria-label="Add">
-              <Plus size={15} />
-            </button>
-          </form>
+          <SiteList urls={g.urls} max={cap(g)} onChange={(urls) => patch(g.id, { urls })} />
           <button
             className="pill glass-pill !h-8 !text-[12.5px] mt-1 self-start"
             onClick={async () => {
@@ -256,7 +226,6 @@ export default function Launch({ h }: WidgetProps) {
               aria-label={`Edit ${g.name}`}
               onClick={() => {
                 setEditId(g.id);
-                setDraft('');
                 setMode('edit');
               }}
             >

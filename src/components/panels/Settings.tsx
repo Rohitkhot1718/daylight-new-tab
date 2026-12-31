@@ -28,7 +28,8 @@ import { useApp, resetAll, snapshot } from '@/lib/store';
 import { useUI, type PanelTab } from '@/lib/ui-store';
 import { REGIONS } from '@/lib/regions';
 import { cachedDaily } from '@/lib/daily';
-import { loadWall } from '@/lib/image';
+import { loadStill } from '@/lib/image';
+import { SiteList } from '@/components/ui/SiteList';
 import { migrate, MAX_MOODS } from '@/lib/migrate';
 import { reset as resetTimer } from '@/lib/timer';
 import { setEnv } from '@/lib/actions';
@@ -182,10 +183,13 @@ function General() {
           <Switch checked={s.night} onChange={(v) => setS({ night: v })} />
         </Row>
       </Group>
-      <Group title="Start my day" hint="Opens your Start My Day tabs on the first new tab of each day.">
+      <Group title="Start my day" hint="Opens these sites the first time you open a new tab each day.">
         <Row label="Open automatically each morning">
           <Switch checked={launch.auto} onChange={(v) => set((st) => ({ launch: { ...st.launch, auto: v } }))} />
         </Row>
+        <div className="flex flex-col gap-1 px-4 py-3">
+          <SiteList urls={launch.urls} max={12} onChange={(urls) => set((st) => ({ launch: { ...st.launch, urls } }))} />
+        </div>
       </Group>
     </>
   );
@@ -282,8 +286,8 @@ function useWallPreview(env: Environment): string {
   useEffect(() => {
     if (!id) return;
     let url: string | null = null;
-    loadWall(id)
-      .then((b) => b && setBlobUrl((url = URL.createObjectURL(b))))
+    loadStill(id)
+      .then(({ blob: b }) => b && setBlobUrl((url = URL.createObjectURL(b))))
       .catch(() => {});
     return () => {
       if (url) URL.revokeObjectURL(url);
